@@ -1,18 +1,27 @@
-# OASIS — Oasis Security and Placement Services
+# OASIS AI — Office Intelligence Workspace
 
-A company workspace for social-media post creation and document management.
+A browser-based first version for Oasis Security and Placement Services.
 
-## Planned modules
+## Included in this prototype
+- Dashboard overview for saved day book entries, client records and document references.
+- Post Studio with branded square SVG artwork download, caption copying and a local 7 PM post reminder entry.
+- Smart Day Book with date/type fields, browser speech-to-text where supported, searchable notes and attachment filename reference.
+- Client register for contact details, staffing requirements, status and follow-up dates.
+- Office Data Center document index.
+- Oasis AI Search: keyword search across the locally saved records.
 
-- **Post Studio:** create branded recruitment and company updates, prepare captions and downloadable post artwork.
-- **Data Center:** organize company documents and certificates with secure access controls.
+## Run locally
+Open `index.html` in a modern browser, or serve the repository with a static web server. Speech recognition generally requires HTTPS or localhost and browser microphone permission.
 
-## Current status
+## Important limitations — do not store real confidential data yet
+This is a **local browser prototype**, not a production AI or cloud office system. Data is stored in browser localStorage on the current device and browser only. It does not sync between devices, provide user accounts, encryption at rest, access roles, audit logs or server backups. Clearing browser data can erase records. Files selected in the prototype are not uploaded; only filenames are indexed. Day Book photos are not OCR processed. The search module is keyword search, not a connected LLM. The 7 PM feature saves a reminder record only; it does not schedule a notification or publish to social media.
 
-This repository is being initialized. The first version will be a front-end prototype. It does not yet provide a production AI service, automatic 7 PM scheduling, social-media publishing, OCR, user authentication, or secure document storage.
+Before using real client, candidate, employee, identity, financial or confidential company information, implement and test:
+- Authentication, role-based authorization and secure sessions.
+- A private server-side database with encryption, backups and retention controls.
+- Private object storage, malware scanning, document OCR and human verification.
+- Audit logging, export/deletion controls and privacy/legal review.
+- A protected AI backend with access checks and no public exposure of secrets.
+- Approved social-media integrations and a reliable scheduler for publishing.
 
-**Important:** Do not upload real candidate, employee, client, identity, or confidential company records until authentication, authorization, encryption, audit logging, private file storage, and backups have been implemented and tested.
-
-## Development
-
-The prototype will use standard HTML, CSS, and JavaScript so it can be previewed in a browser.
+Never put API keys, passwords or private client files in this public GitHub repository.
