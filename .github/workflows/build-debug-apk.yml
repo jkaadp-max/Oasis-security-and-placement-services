@@ -36,6 +36,11 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Prepare web assets
+        run: |
+          mkdir -p www
+          cp index.html styles.css app.js www/
+
       - name: Generate Android project
         run: npx cap add android
 
