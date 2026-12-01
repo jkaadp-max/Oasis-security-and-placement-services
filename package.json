@@ -1,0 +1,9 @@
+{
+  "name": "oasis-company-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OASIS company workspace prototype",
+  "scripts": {
+    "start": "npx serve ."
+  }
+}
