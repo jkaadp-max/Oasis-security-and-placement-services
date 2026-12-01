@@ -1,0 +1,8 @@
+{
+  "appId": "com.oasis.companyworkspace",
+  "appName": "OASIS",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https"
+  }
+}
