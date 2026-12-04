@@ -12,7 +12,8 @@ function metrics(){$("metric-entries").textContent=read(KEYS.entries).length;$("
 function renderList(id,items,empty,make){const el=$(id);el.textContent="";if(!items.length){const p=document.createElement("p");p.className="empty-state";p.textContent=empty;el.append(p);return}items.forEach(item=>el.append(make(item)))}
 function card(title,meta,body){const el=document.createElement("article");el.className="entry-card";const h=document.createElement("b");h.textContent=title;const m=document.createElement("time");m.textContent=meta;const p=document.createElement("p");p.textContent=body||"";el.append(h,m,p);return el}
 function renderEntries(){const q=$("entry-search").value.toLowerCase();const a=read(KEYS.entries).filter(x=>(x.text+" "+x.type+" "+x.date).toLowerCase().includes(q)).sort((x,y)=>y.date.localeCompare(x.date)||y.created-x.created);renderList("entries-list",a,"No matching Day Book entries.",x=>card(x.type+" · "+x.date,x.date,x.text))}
-const clientMoney=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(Number(n)||0);\nlet editingClientId=null;
+const clientMoney=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(Number(n)||0);
+let editingClientId=null;
 function renderClients(){
  const q=$("client-search").value.toLowerCase(),all=read(KEYS.clients);
  const a=all.filter(x=>[x.name,x.person,x.contact,x.phone,x.email,x.address,x.need,x.status,x.payment,x.history,x.notes,...(x.payments||[]).flatMap(p=>[p.date,p.method,p.reference,p.note])].join(" ").toLowerCase().includes(q)).sort((x,y)=>x.name.localeCompare(y.name));
@@ -216,7 +217,8 @@ $("save-money").addEventListener("click",()=>{
  try{localStorage.setItem(LEDGER_KEY,JSON.stringify(rows));$("money-amount").value="";$("money-party").value="";$("money-note").value="";$("money-status").textContent="Transaction saved. Balances have been recalculated.";renderLedger();renderCashbook()}catch{$("money-status").textContent="Could not save transaction. Browser storage may be full."}
 });
 $("money-search").addEventListener("input",renderLedger);
-renderLedger();\nrenderCashbook();
+renderLedger();
+renderCashbook();
 
 /* Dedicated Cash in Hand view uses the shared ledger to prevent duplicate entries. */
 function renderCashbook(){
