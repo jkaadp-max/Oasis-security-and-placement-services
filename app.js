@@ -140,7 +140,7 @@ renderLedger();\nrenderCashbook();
 
 /* Dedicated Cash in Hand view uses the shared ledger to prevent duplicate entries. */
 function renderCashbook(){
- const start=opening(),rows=ledgerRows().filter(t=>t.account==="cash");
+ const start=opening(),rows=ledgerRows().filter(t=>t.account==="cash"||(t.type==="transfer"&&t.account==="bank"));
  let balance=Number(start.cash)||0,totalIn=0,totalOut=0;
  rows.forEach(t=>{const n=Number(t.amount)||0;if(t.type==="in"){balance+=n;totalIn+=n}else if(t.type==="out"){balance-=n;totalOut+=n}else if(t.type==="transfer"){if(t.account==="cash")balance-=n;else balance+=n}});
  $("cashbook-balance").textContent=money(balance);$("cashbook-in").textContent=money(totalIn);$("cashbook-out").textContent=money(totalOut);
