@@ -72,18 +72,26 @@ renderEntries();renderClients();renderDocs();metrics();update();
 const assistantPanel=$("oasis-assistant-panel");
 const chatLog=$("oasis-chat-log");
 let assistantRecognition=null,assistantListening=false;
-function assistantSay(message,speak=false){
+const ASSISTANT_PREFS_KEY="oasis_assistant_voice_prefs_v1";
+function loadAssistantPrefs(){try{return JSON.parse(localStorage.getItem(ASSISTANT_PREFS_KEY)||"{}")}catch{return {}}}
+const assistantPrefs=loadAssistantPrefs();
+function assistantSay(message,speak=true){
   const p=document.createElement("p");p.className="assistant-bubble";p.textContent=message;chatLog.append(p);chatLog.scrollTop=chatLog.scrollHeight;
   if(speak&&window.speechSynthesis){
     window.speechSynthesis.cancel();
     const utterance=new SpeechSynthesisUtterance(message);
     utterance.lang=$("oasis-voice-language").value;
-    const voices=window.speechSynthesis.getVoices();
-    const voice=voices.find(v=>v.lang.toLowerCase()===utterance.lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(utterance.lang.slice(0,2).toLowerCase()));
+    const preferredVoice=assistantPrefs.voiceURI;
+    const voice=window.speechSynthesis.getVoices().find(v=>v.voiceURI===preferredVoice)||window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase()===$("oasis-voice-language").value.toLowerCase())||window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith($("oasis-voice-language").value.slice(0,2).toLowerCase()));
     if(voice)utterance.voice=voice;
     window.speechSynthesis.speak(utterance);
   }
 }
+
+const voiceLanguageSelect=$("oasis-voice-language");
+if(assistantPrefs.language)voiceLanguageSelect.value=assistantPrefs.language;
+voiceLanguageSelect.addEventListener("change",()=>{assistantPrefs.language=voiceLanguageSelect.value;localStorage.setItem(ASSISTANT_PREFS_KEY,JSON.stringify(assistantPrefs));assistantSay("I will use "+voiceLanguageSelect.options[voiceLanguageSelect.selectedIndex].text+" for spoken replies.");});
+if(window.speechSynthesis){window.speechSynthesis.onvoiceschanged=()=>{const voices=window.speechSynthesis.getVoices();if(!assistantPrefs.voiceURI){const v=voices.find(x=>x.lang.toLowerCase()===voiceLanguageSelect.value.toLowerCase())||voices.find(x=>x.lang.toLowerCase().startsWith(voiceLanguageSelect.value.slice(0,2).toLowerCase()));if(v){assistantPrefs.voiceURI=v.voiceURI;localStorage.setItem(ASSISTANT_PREFS_KEY,JSON.stringify(assistantPrefs));}}};}
 function assistantOpen(){assistantPanel.classList.remove("hidden");$("oasis-command").focus()}
 function assistantVoiceStatus(message){$("oasis-voice-status").textContent=message}
 function stopAssistantListening(){
