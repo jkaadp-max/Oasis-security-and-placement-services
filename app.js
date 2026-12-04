@@ -137,6 +137,11 @@ const LEDGER_KEY="oasis_money_ledger_v1", OPENING_KEY="oasis_money_opening_v1";
 const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(Number(n)||0);
 const opening=()=>{try{return JSON.parse(localStorage.getItem(OPENING_KEY)||'{"cash":0,"bank":0}')}catch{return {cash:0,bank:0}}};
 function ledgerRows(){try{return JSON.parse(localStorage.getItem(LEDGER_KEY)||"[]")}catch{return []}}
+function deleteLedgerTransaction(id){
+ if(!confirm("Delete this transaction? The cash and bank balances will be recalculated."))return;
+ const next=ledgerRows().filter(t=>(t.id||String(t.created))!==id);
+ try{localStorage.setItem(LEDGER_KEY,JSON.stringify(next));$("money-status").textContent="Transaction deleted. Balances have been recalculated.";renderLedger();renderCashbook()}catch{$("money-status").textContent="Could not delete transaction. Browser storage may be full."}
+}
 function renderLedger(){
  const start=opening(),rows=ledgerRows();
  let cash=Number(start.cash)||0,bank=Number(start.bank)||0,received=0,paid=0;
@@ -149,14 +154,15 @@ function renderLedger(){
   const label=t.type==="in"?"Money received":t.type==="out"?"Money paid":"Cash / bank transfer";
   const signed=t.type==="in"?"+":t.type==="out"?"−":"↔";
   const detail=[t.party,t.note].filter(Boolean).join(" · ");
-  return card(label+" · "+money(t.amount),t.date+" · "+(t.account==="cash"?"Cash":"Bank")+" · "+signed,detail);
+  const item=card(label+" · "+money(t.amount),t.date+" · "+(t.account==="cash"?"Cash":"Bank")+" · "+signed,detail);
+  const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete";del.setAttribute("aria-label","Delete transaction");del.addEventListener("click",()=>deleteLedgerTransaction(t.id||String(t.created)));item.append(del);return item;
  });
 }
 $("money-date").value=new Date().toISOString().slice(0,10);
 $("save-opening").addEventListener("click",()=>{
  const cash=Number($("opening-cash").value),bank=Number($("opening-bank").value);
  if(!Number.isFinite(cash)||!Number.isFinite(bank)||cash<0||bank<0){$("money-status").textContent="Enter valid opening balances (zero or higher).";return}
- try{localStorage.setItem(OPENING_KEY,JSON.stringify({cash,bank}));$("money-status").textContent="Opening balances saved on this device.";renderLedger()}catch{$("money-status").textContent="Could not save balances. Browser storage may be full."}
+ try{localStorage.setItem(OPENING_KEY,JSON.stringify({cash,bank}));$("money-status").textContent="Opening balances saved on this device.";renderLedger();renderCashbook()}catch{$("money-status").textContent="Could not save balances. Browser storage may be full."}
 });
 $("money-type").addEventListener("change",()=>{
  const transfer=$("money-type").value==="transfer";
@@ -166,8 +172,8 @@ $("money-type").addEventListener("change",()=>{
 $("save-money").addEventListener("click",()=>{
  const amount=Number($("money-amount").value),date=$("money-date").value,type=$("money-type").value,account=$("money-account").value;
  if(!date||!Number.isFinite(amount)||amount<=0){$("money-status").textContent="Enter a valid date and amount greater than zero.";return}
- const rows=ledgerRows();rows.push({date,type,account,amount,party:$("money-party").value.trim(),note:$("money-note").value.trim(),created:Date.now()});
- try{localStorage.setItem(LEDGER_KEY,JSON.stringify(rows));$("money-amount").value="";$("money-party").value="";$("money-note").value="";$("money-status").textContent="Transaction saved. Balances have been recalculated.";renderLedger()}catch{$("money-status").textContent="Could not save transaction. Browser storage may be full."}
+ const rows=ledgerRows();rows.push({id:"money-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),date,type,account,amount,party:$("money-party").value.trim(),note:$("money-note").value.trim(),created:Date.now()});
+ try{localStorage.setItem(LEDGER_KEY,JSON.stringify(rows));$("money-amount").value="";$("money-party").value="";$("money-note").value="";$("money-status").textContent="Transaction saved. Balances have been recalculated.";renderLedger();renderCashbook()}catch{$("money-status").textContent="Could not save transaction. Browser storage may be full."}
 });
 $("money-search").addEventListener("input",renderLedger);
 renderLedger();\nrenderCashbook();
@@ -183,7 +189,8 @@ function renderCashbook(){
  renderList("cashbook-list",filtered,"No cash entries recorded yet.",t=>{
   const label=t.type==="in"?"Cash received":t.type==="out"?"Cash paid":"Cash transfer";
   const sign=t.type==="in"?"+":t.type==="out"?"−":"↔";
-  return card(label+" · "+money(t.amount),t.date+" · "+sign,[t.party,t.note].filter(Boolean).join(" · "));
+  const item=card(label+" · "+money(t.amount),t.date+" · "+sign,[t.party,t.note].filter(Boolean).join(" · "));
+  const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete";del.setAttribute("aria-label","Delete transaction");del.addEventListener("click",()=>deleteLedgerTransaction(t.id||String(t.created)));item.append(del);return item;
  });
 }
 $("cashbook-add-in").addEventListener("click",()=>{$("money-type").value="in";$("money-account").value="cash";$("money-type").dispatchEvent(new Event("change"));$("money-amount").focus();$("money-status").textContent="Enter the cash received in the transaction form above, then save it."});
