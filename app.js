@@ -136,4 +136,22 @@ $("save-money").addEventListener("click",()=>{
  try{localStorage.setItem(LEDGER_KEY,JSON.stringify(rows));$("money-amount").value="";$("money-party").value="";$("money-note").value="";$("money-status").textContent="Transaction saved. Balances have been recalculated.";renderLedger()}catch{$("money-status").textContent="Could not save transaction. Browser storage may be full."}
 });
 $("money-search").addEventListener("input",renderLedger);
-renderLedger();
+renderLedger();\nrenderCashbook();
+
+/* Dedicated Cash in Hand view uses the shared ledger to prevent duplicate entries. */
+function renderCashbook(){
+ const start=opening(),rows=ledgerRows().filter(t=>t.account==="cash");
+ let balance=Number(start.cash)||0,totalIn=0,totalOut=0;
+ rows.forEach(t=>{const n=Number(t.amount)||0;if(t.type==="in"){balance+=n;totalIn+=n}else if(t.type==="out"){balance-=n;totalOut+=n}else if(t.type==="transfer"){if(t.account==="cash")balance-=n;else balance+=n}});
+ $("cashbook-balance").textContent=money(balance);$("cashbook-in").textContent=money(totalIn);$("cashbook-out").textContent=money(totalOut);
+ const q=$("cashbook-search").value.toLowerCase();
+ const filtered=rows.filter(t=>(t.party+" "+t.note+" "+t.type+" "+t.date).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+ renderList("cashbook-list",filtered,"No cash entries recorded yet.",t=>{
+  const label=t.type==="in"?"Cash received":t.type==="out"?"Cash paid":"Cash transfer";
+  const sign=t.type==="in"?"+":t.type==="out"?"−":"↔";
+  return card(label+" · "+money(t.amount),t.date+" · "+sign,[t.party,t.note].filter(Boolean).join(" · "));
+ });
+}
+$("cashbook-add-in").addEventListener("click",()=>{$("money-type").value="in";$("money-account").value="cash";$("money-type").dispatchEvent(new Event("change"));$("money-amount").focus();$("money-status").textContent="Enter the cash received in the transaction form above, then save it."});
+$("cashbook-add-out").addEventListener("click",()=>{$("money-type").value="out";$("money-account").value="cash";$("money-type").dispatchEvent(new Event("change"));$("money-amount").focus();$("money-status").textContent="Enter the cash payment in the transaction form above, then save it."});
+$("cashbook-search").addEventListener("input",renderCashbook);
