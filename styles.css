@@ -14,3 +14,6 @@
 
 /* Delete controls for cash and bank transaction rows */
 .transaction-delete{display:inline-flex;align-items:center;justify-content:center;margin-top:8px;border:1px solid #e4b8b8;background:#fff7f7;color:#a43d3d;border-radius:6px;padding:6px 10px;font:600 10px 'DM Sans',sans-serif;cursor:pointer}.transaction-delete:focus-visible{outline:2px solid #a43d3d;outline-offset:2px}.transaction-delete:hover{background:#fceaea}
+
+/* Voice-first Oasis Assistant controls */
+.assistant-voice-controls{margin:10px 0 4px}.assistant-voice-controls label{margin:0 0 6px}.assistant-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.assistant-tools button{border:0;border-radius:7px;padding:10px;font-size:10px;font-weight:700;cursor:pointer}.assistant-tools #oasis-voice{grid-column:1/-1;min-height:43px}.assistant-tools button:disabled{opacity:.45;cursor:not-allowed}#oasis-voice-status{margin:7px 0 0;min-height:30px;padding:8px 10px;background:#f5f8fc;border-radius:7px;color:#52657e;font-size:10px}
