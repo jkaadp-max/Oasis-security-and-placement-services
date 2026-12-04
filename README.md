@@ -5,7 +5,7 @@ A browser-based first version for Oasis Security and Placement Services.
 ## Included in this prototype
 - Dashboard overview for saved day book entries, client records and document references.
 - Post Studio with branded square SVG artwork download, caption copying and a local 7 PM post reminder entry.
-- Smart Day Book with date/type fields, browser speech-to-text where supported, searchable notes and attachment filename reference.
+- Smart Day Book with date/type fields, browser speech-to-text where supported, searchable notes, attachment filename reference, and a Cash & Bank ledger for money received, money paid, transfers, opening balances, cash in hand and bank balance.
 - Client register for contact details, staffing requirements, status and follow-up dates.
 - Office Data Center document index.
 - Workspace-wide Oasis Assistant panel with text commands, browser speech input and spoken responses where supported. It can navigate modules, search saved records, add a Day Book note and read a local workspace summary.
