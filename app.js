@@ -107,6 +107,10 @@ function assistantCommand(raw){
   const text=raw.trim(),q=text.toLowerCase();
   if(!text)return;
   const say=m=>assistantSay(m,true);
+  const openDaybook=target=>{
+    go("daybook");
+    if(target){const el=$(target);if(el){el.scrollIntoView({behavior:"smooth",block:"start"});}}
+  };
   const routes=[
     {keys:["dashboard","home"],id:"dashboard",label:"Dashboard"},
     {keys:["post studio","create a post","make a post","social post"],id:"studio",label:"Post Studio"},
@@ -118,16 +122,38 @@ function assistantCommand(raw){
   const route=routes.find(r=>r.keys.some(k=>q==="open "+k||q==="go to "+k||q==="show "+k||q===k));
   if(route){go(route.id);say("Opening "+route.label+".");return}
   if(q.includes("help")||q==="what can you do"){
-    say("I can open Dashboard, Post Studio, Smart Day Book, Client Records and Office Data Center. I can search saved records, add a Day Book note, and read a brief workspace summary. Try: open clients, add note followed by your note, or search followed by a keyword.");return
+    say("I can open every workspace section, including Money In and Out and Cash in Hand. I can search records, add a Day Book note, prepare a transaction form, and read cash and bank totals. Try: open cash in hand, read balances, prepare cash received 500, add note followed by your note, or search followed by a keyword.");return
+  }
+  if(q.includes("cash in hand")||q.includes("cashbook")||q.includes("cash book")){
+    openDaybook("cash-in-hand-section");say("Opening the Cash in Hand section.");return
+  }
+  if(q.includes("money in")||q.includes("money out")||q.includes("bank ledger")||q.includes("transactions")||q.includes("cash and bank")){
+    openDaybook("money-list");say("Opening Money In and Money Out. You can review the ledger and transaction history.");return
+  }
+  if(q.includes("read balance")||q.includes("show balance")||q.includes("cash balance")||q.includes("bank balance")||q.includes("how much cash")||q.includes("how much money")){
+    const cash=$("ledger-cash")?.textContent||"not available",bank=$("ledger-bank")?.textContent||"not available";
+    const received=$("ledger-in")?.textContent||"not available",paid=$("ledger-out")?.textContent||"not available";
+    say("Your current recorded cash in hand is "+cash+". Your recorded bank balance is "+bank+". Total received is "+received+" and total paid out is "+paid+". Please verify these figures against your actual records.");return
+  }
+  if(q.startsWith("prepare ")||q.startsWith("fill transaction ")||q.startsWith("record ")){
+    const amountMatch=text.match(/(?:₹|rs\.?\s*)?([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i);
+    const amount=amountMatch?Number(amountMatch[1].replace(/,/g,"")):NaN;
+    const account=/\bbank\b|\bupi\b|\btransfer\b/i.test(text)?"bank":"cash";
+    const type=/\bpaid\b|\bpayment\b|\bsent\b|\bout\b/i.test(text)?"out":"in";
+    if(!Number.isFinite(amount)||amount<=0){openDaybook("money-amount");say("Tell me the amount, for example: prepare cash received 500.");return}
+    $("money-type").value=type;$("money-account").value=account;$("money-amount").value=amount;
+    $("money-party").value=text.replace(/^(prepare|fill transaction|record)\s+/i,"").replace(/(?:₹|rs\.?\s*)?[0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?/i,"").replace(/\b(cash|bank|upi|received|receive|paid|payment|sent|money|in|out)\b/ig,"").trim();
+    $("money-type").dispatchEvent(new Event("change"));openDaybook("money-amount");
+    say("I prepared a "+(type==="in"?"money received":"money paid")+" entry of "+money(amount)+" from "+account+". Please check the details and tap Save transaction yourself.");return
   }
   if(q.startsWith("add note ")||q.startsWith("save note ")||q.startsWith("day book note ")){
-    const note=text.replace(/^(add note|save note|day book note)\\s+/i,"").trim();
+    const note=text.replace(/^(add note|save note|day book note)\s+/i,"").trim();
     if(!note){go("daybook");say("Please enter the note in Smart Day Book.");return}
     const entries=read(KEYS.entries);entries.push({date:new Date().toISOString().slice(0,10),type:"Daily activity",text:note,attachment:"",created:Date.now()});
     if(write(KEYS.entries,entries)){renderEntries();metrics();go("daybook");say("I saved that note in today's Smart Day Book on this device.");}else say("I couldn't save the note. Browser storage may be full.");return
   }
   if(q.startsWith("search ")||q.startsWith("find ")){
-    const term=text.replace(/^(search|find)\\s+/i,"").trim();
+    const term=text.replace(/^(search|find)\s+/i,"").trim();
     if(!term){say("Tell me what word or name to search for.");return}
     go("assistant");$("assistant-query").value=term;$("assistant-search").click();
     const count=$("assistant-results").querySelectorAll(".entry-card").length;
@@ -137,7 +163,7 @@ function assistantCommand(raw){
     say("Your local workspace currently has "+read(KEYS.entries).length+" Day Book entries, "+read(KEYS.clients).length+" client records, and "+read(KEYS.docs).length+" document references. These are stored in this browser only.");return
   }
   if(q.includes("post")||q.includes("hiring")||q.includes("recruitment")){go("studio");say("Post Studio is open. Add your headline and message, then preview the artwork.");return}
-  if(q.includes("client")){go("clients");say("Client Records is open. You can add or search client records.");return}
+  if(q.includes("client")){go("clients");if(q.includes("add")||q.includes("new"))$("client-name").focus();say("Client Records is open. You can add or search client records.");return}
   if(q.includes("day book")||q.includes("daybook")||q.includes("note")||q.includes("meeting")){go("daybook");say("Smart Day Book is open. You can type or dictate an entry.");return}
   if(q.includes("document")||q.includes("file")||q.includes("data center")||q.includes("data centre")){go("data");say("Office Data Center is open.");return}
   say("I didn't recognize that command. Say help to hear what I can do.");
