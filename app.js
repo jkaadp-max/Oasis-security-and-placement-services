@@ -12,7 +12,7 @@ function metrics(){$("metric-entries").textContent=read(KEYS.entries).length;$("
 function renderList(id,items,empty,make){const el=$(id);el.textContent="";if(!items.length){const p=document.createElement("p");p.className="empty-state";p.textContent=empty;el.append(p);return}items.forEach(item=>el.append(make(item)))}
 function card(title,meta,body){const el=document.createElement("article");el.className="entry-card";const h=document.createElement("b");h.textContent=title;const m=document.createElement("time");m.textContent=meta;const p=document.createElement("p");p.textContent=body||"";el.append(h,m,p);return el}
 function renderEntries(){const q=$("entry-search").value.toLowerCase();const a=read(KEYS.entries).filter(x=>(x.text+" "+x.type+" "+x.date).toLowerCase().includes(q)).sort((x,y)=>y.date.localeCompare(x.date)||y.created-x.created);renderList("entries-list",a,"No matching Day Book entries.",x=>card(x.type+" · "+x.date,x.date,x.text))}
-let editingClientId=null;
+const clientMoney=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(Number(n)||0);\nlet editingClientId=null;
 function renderClients(){
  const q=$("client-search").value.toLowerCase(),all=read(KEYS.clients);
  const a=all.filter(x=>[x.name,x.person,x.contact,x.phone,x.email,x.address,x.need,x.status,x.payment,x.history,x.notes,...(x.payments||[]).flatMap(p=>[p.date,p.method,p.reference,p.note])].join(" ").toLowerCase().includes(q)).sort((x,y)=>x.name.localeCompare(y.name));
@@ -22,12 +22,12 @@ function renderClients(){
   const h=document.createElement("b");h.textContent=x.name+" · "+x.status;
   const meta=document.createElement("time");meta.textContent="Added "+new Date(x.created).toLocaleDateString("en-IN")+(x.followup?" · Follow-up: "+x.followup:"");
   const paid=(x.payments||[]).reduce((s,p)=>s+(Number(p.amount)||0),0),fee=Number(x.fee)||0,remaining=Math.max(0,fee-paid);
-  const details=document.createElement("p");details.textContent=[x.person?"Contact: "+x.person:"",x.phone||x.contact?"Phone: "+(x.phone||x.contact):"",x.email?"Email: "+x.email:"",x.address?"Address: "+x.address:"",x.need?"Requirement: "+x.need:"",x.fee?"Agreed fee: "+money(fee):"","Received: "+money(paid),x.fee?"Outstanding: "+money(remaining):"",x.payment?"Payment status: "+x.payment:"",x.history?"Placement history: "+x.history:"",x.notes?"Notes: "+x.notes:""].filter(Boolean).join(" · ");
+  const details=document.createElement("p");details.textContent=[x.person?"Contact: "+x.person:"",x.phone||x.contact?"Phone: "+(x.phone||x.contact):"",x.email?"Email: "+x.email:"",x.address?"Address: "+x.address:"",x.need?"Requirement: "+x.need:"",x.fee?"Agreed fee: "+clientMoney(fee):"","Received: "+clientMoney(paid),x.fee?"Outstanding: "+clientMoney(remaining):"",x.payment?"Payment status: "+x.payment:"",x.history?"Placement history: "+x.history:"",x.notes?"Notes: "+x.notes:""].filter(Boolean).join(" · ");
   const payTitle=document.createElement("h4");payTitle.textContent="Payment history";
   const history=document.createElement("div");history.className="client-payment-history";
   const payments=[...(x.payments||[])].sort((p1,p2)=>p2.date.localeCompare(p1.date));
   if(!payments.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No payments recorded yet.";history.append(empty)}
-  payments.forEach(p=>{const line=document.createElement("p");line.textContent=new Date(p.date+"T00:00:00").toLocaleDateString("en-IN")+" · "+money(p.amount)+" · "+p.method+(p.reference?" · Ref: "+p.reference:"")+(p.note?" · "+p.note:"");history.append(line)});
+  payments.forEach(p=>{const line=document.createElement("p");line.textContent=new Date(p.date+"T00:00:00").toLocaleDateString("en-IN")+" · "+clientMoney(p.amount)+" · "+p.method+(p.reference?" · Ref: "+p.reference:"")+(p.note?" · "+p.note:"");history.append(line)});
   const form=document.createElement("div");form.className="client-payment-form";
   const heading=document.createElement("b");heading.textContent="Record payment received";
   const date=document.createElement("input");date.type="date";date.value=new Date().toISOString().slice(0,10);date.setAttribute("aria-label","Payment date");
