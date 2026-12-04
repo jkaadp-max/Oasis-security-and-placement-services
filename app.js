@@ -71,14 +71,29 @@ renderEntries();renderClients();renderDocs();metrics();update();
 // Workspace-wide Oasis Assistant (local command router; no external AI service).
 const assistantPanel=$("oasis-assistant-panel");
 const chatLog=$("oasis-chat-log");
+let assistantRecognition=null,assistantListening=false;
 function assistantSay(message,speak=false){
   const p=document.createElement("p");p.className="assistant-bubble";p.textContent=message;chatLog.append(p);chatLog.scrollTop=chatLog.scrollHeight;
-  if(speak&&window.speechSynthesis){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(message);utterance.lang="en-IN";window.speechSynthesis.speak(utterance)}
+  if(speak&&window.speechSynthesis){
+    window.speechSynthesis.cancel();
+    const utterance=new SpeechSynthesisUtterance(message);
+    utterance.lang=$("oasis-voice-language").value;
+    const voices=window.speechSynthesis.getVoices();
+    const voice=voices.find(v=>v.lang.toLowerCase()===utterance.lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(utterance.lang.slice(0,2).toLowerCase()));
+    if(voice)utterance.voice=voice;
+    window.speechSynthesis.speak(utterance);
+  }
 }
 function assistantOpen(){assistantPanel.classList.remove("hidden");$("oasis-command").focus()}
+function assistantVoiceStatus(message){$("oasis-voice-status").textContent=message}
+function stopAssistantListening(){
+  if(assistantRecognition&&assistantListening){try{assistantRecognition.stop()}catch{}}
+  assistantListening=false;$("oasis-voice").disabled=false;$("oasis-stop-listening").disabled=true;
+}
 $("oasis-assistant-toggle").addEventListener("click",assistantOpen);
-$("oasis-assistant-close").addEventListener("click",()=>assistantPanel.classList.add("hidden"));
+$("oasis-assistant-close").addEventListener("click",()=>{stopAssistantListening();assistantPanel.classList.add("hidden")});
 $("oasis-stop-speaking").addEventListener("click",()=>window.speechSynthesis?.cancel());
+$("oasis-stop-listening").addEventListener("click",()=>{stopAssistantListening();assistantVoiceStatus("Voice listening stopped.")});
 function assistantCommand(raw){
   const text=raw.trim(),q=text.toLowerCase();
   if(!text)return;
@@ -91,45 +106,62 @@ function assistantCommand(raw){
     {keys:["data center","data centre","office files","documents"],id:"data",label:"Office Data Center"},
     {keys:["search","find records","office search"],id:"assistant",label:"Oasis AI Search"}
   ];
-  const route=routes.find(r=>r.keys.some(k=>q===("open "+k)||q===("go to "+k)||q===("show "+k)||q===k));
+  const route=routes.find(r=>r.keys.some(k=>q==="open "+k||q==="go to "+k||q==="show "+k||q===k));
   if(route){go(route.id);say("Opening "+route.label+".");return}
   if(q.includes("help")||q==="what can you do"){
-    say("I can open Dashboard, Post Studio, Smart Day Book, Client Records and Office Data Center. I can search saved records, add a Day Book note, and read a brief workspace summary. Try saying: open clients, add note followed by your note, or search followed by a keyword.");return
+    say("I can open Dashboard, Post Studio, Smart Day Book, Client Records and Office Data Center. I can search saved records, add a Day Book note, and read a brief workspace summary. Try: open clients, add note followed by your note, or search followed by a keyword.");return
   }
   if(q.startsWith("add note ")||q.startsWith("save note ")||q.startsWith("day book note ")){
-    const note=text.replace(/^(add note|save note|day book note)\s+/i,"").trim();
+    const note=text.replace(/^(add note|save note|day book note)\\s+/i,"").trim();
     if(!note){go("daybook");say("Please enter the note in Smart Day Book.");return}
-    const a=read(KEYS.entries);a.push({date:new Date().toISOString().slice(0,10),type:"Daily activity",text:note,attachment:"",created:Date.now()});
-    if(write(KEYS.entries,a)){renderEntries();metrics();go("daybook");say("I saved that note in today's Smart Day Book on this device.");}else say("I couldn't save the note. Browser storage may be full.");return
+    const entries=read(KEYS.entries);entries.push({date:new Date().toISOString().slice(0,10),type:"Daily activity",text:note,attachment:"",created:Date.now()});
+    if(write(KEYS.entries,entries)){renderEntries();metrics();go("daybook");say("I saved that note in today's Smart Day Book on this device.");}else say("I couldn't save the note. Browser storage may be full.");return
   }
   if(q.startsWith("search ")||q.startsWith("find ")){
-    const term=text.replace(/^(search|find)\s+/i,"").trim();
+    const term=text.replace(/^(search|find)\\s+/i,"").trim();
     if(!term){say("Tell me what word or name to search for.");return}
     go("assistant");$("assistant-query").value=term;$("assistant-search").click();
-    const count=$("assistant-results").querySelectorAll(".entry-card").length;say(count?("I found "+count+" matching saved record"+(count===1?"":"s")+". Results are on Oasis AI Search."):"I couldn't find a matching saved record. Results are on Oasis AI Search.");return
+    const count=$("assistant-results").querySelectorAll(".entry-card").length;
+    say(count?"I found "+count+" matching saved records. Results are on Oasis AI Search.":"I couldn't find a matching saved record. Results are on Oasis AI Search.");return
   }
   if(q.includes("summary")||q.includes("how many")||q.includes("status")){
-    const message="Your local workspace currently has "+read(KEYS.entries).length+" Day Book entries, "+read(KEYS.clients).length+" client records, and "+read(KEYS.docs).length+" document references. These are stored in this browser only.";
-    say(message);return
+    say("Your local workspace currently has "+read(KEYS.entries).length+" Day Book entries, "+read(KEYS.clients).length+" client records, and "+read(KEYS.docs).length+" document references. These are stored in this browser only.");return
   }
   if(q.includes("post")||q.includes("hiring")||q.includes("recruitment")){go("studio");say("Post Studio is open. Add your headline and message, then preview the artwork.");return}
   if(q.includes("client")){go("clients");say("Client Records is open. You can add or search client records.");return}
   if(q.includes("day book")||q.includes("daybook")||q.includes("note")||q.includes("meeting")){go("daybook");say("Smart Day Book is open. You can type or dictate an entry.");return}
   if(q.includes("document")||q.includes("file")||q.includes("data center")||q.includes("data centre")){go("data");say("Office Data Center is open.");return}
-  say("I didn't recognize that command. Say “help” to hear what I can do.");
+  say("I didn't recognize that command. Say help to hear what I can do.");
 }
-function sendAssistantCommand(){const input=$("oasis-command"),value=input.value.trim();if(!value)return;const p=document.createElement("p");p.className="assistant-user-bubble";p.textContent=value;chatLog.append(p);input.value="";assistantCommand(value)}
+function sendAssistantCommand(){
+  const input=$("oasis-command"),value=input.value.trim();if(!value)return;
+  const p=document.createElement("p");p.className="assistant-user-bubble";p.textContent=value;chatLog.append(p);input.value="";assistantCommand(value)
+}
 $("oasis-send").addEventListener("click",sendAssistantCommand);
 $("oasis-command").addEventListener("keydown",e=>{if(e.key==="Enter")sendAssistantCommand()});
 $("oasis-voice").addEventListener("click",()=>{
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){assistantSay("Voice input is not supported in this browser. You can type commands instead.");return}
-  const r=new SR();r.lang="en-IN";r.continuous=false;r.interimResults=false;
-  $("oasis-voice").disabled=true;assistantSay("Listening for your command…");
-  r.onresult=e=>{const heard=e.results[0][0].transcript;$("oasis-command").value=heard;const p=document.createElement("p");p.className="assistant-user-bubble";p.textContent=heard;chatLog.append(p);assistantCommand(heard)};
-  r.onerror=e=>assistantSay("Voice input error: "+e.error+". Check microphone permission or type your command.");
-  r.onend=()=>{$("oasis-voice").disabled=false};try{r.start()}catch{$("oasis-voice").disabled=false;assistantSay("Could not start the microphone. Please type your command.")}
+  if(!SR){assistantVoiceStatus("Speech recognition is not available in this app/browser. Try opening the app in Chrome and allow microphone access, or type your command.");assistantSay("I can't access speech recognition here. You can still type a command.");return}
+  if(assistantListening)return;
+  try{
+    assistantRecognition=new SR();assistantRecognition.lang=$("oasis-voice-language").value;assistantRecognition.continuous=false;assistantRecognition.interimResults=true;assistantListening=true;
+    $("oasis-voice").disabled=true;$("oasis-stop-listening").disabled=false;assistantVoiceStatus("Listening… speak a short command.");
+    assistantRecognition.onresult=e=>{
+      let finalText="",interim="";
+      for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;else interim+=e.results[i][0].transcript}
+      if(interim)assistantVoiceStatus("Hearing: "+interim);
+      if(finalText.trim()){
+        const heard=finalText.trim();$("oasis-command").value=heard;
+        const p=document.createElement("p");p.className="assistant-user-bubble";p.textContent=heard;chatLog.append(p);
+        assistantVoiceStatus("Heard: "+heard);assistantCommand(heard)
+      }
+    };
+    assistantRecognition.onerror=e=>{assistantVoiceStatus("Microphone / speech error: "+e.error+". Check app microphone permission or use Chrome. You can type commands too.");assistantListening=false;$("oasis-voice").disabled=false;$("oasis-stop-listening").disabled=true};
+    assistantRecognition.onend=()=>{assistantListening=false;$("oasis-voice").disabled=false;$("oasis-stop-listening").disabled=true;if($("oasis-voice-status").textContent.startsWith("Listening"))assistantVoiceStatus("Listening ended. Tap Talk to Oasis to try again.")};
+    assistantRecognition.start();
+  }catch{assistantListening=false;$("oasis-voice").disabled=false;$("oasis-stop-listening").disabled=true;assistantVoiceStatus("Could not start microphone. Check microphone permission, then try again.")}
 });
+
 
 
 /* Cash and bank ledger: local prototype accounting only. */
