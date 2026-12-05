@@ -68,7 +68,7 @@ $("worker-search").addEventListener("input",renderWorkers);
 $("save-worker").addEventListener("click",()=>{
  const name=$("worker-name").value.trim(),place=$("worker-place").value.trim(),last4=$("worker-aadhaar-last4").value.trim();
  if(!name||!place){$("worker-status").textContent="Enter the worker name and posting location.";return}
- if(last4&&!/^\\d{4}$/.test(last4)){$("worker-status").textContent="Enter exactly four digits only, or leave this field blank.";return}
+ if(last4&&!/^[0-9]{4}$/.test(last4)){$("worker-status").textContent="Enter exactly four digits only, or leave this field blank.";return}
  const rows=read(WORKERS_KEY);rows.push({id:"worker-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,place,role:$("worker-role").value.trim(),phone:$("worker-phone").value.trim(),aadhaarLast4:last4,aadhaarStatus:$("worker-aadhaar-status").value,photoName:$("worker-photo").files[0]?.name||"",created:Date.now()});
  if(!write(WORKERS_KEY,rows)){$("worker-status").textContent="Could not save. Browser storage may be full.";return}
  ["worker-name","worker-place","worker-role","worker-phone","worker-aadhaar-last4","worker-photo"].forEach(id=>$(id).value="");$("worker-aadhaar-status").value="Not checked";$("worker-photo-name").textContent="Photo is not uploaded or saved.";$("worker-status").textContent="Worker record saved on this device only.";renderWorkers();
