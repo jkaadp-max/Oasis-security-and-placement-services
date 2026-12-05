@@ -102,6 +102,20 @@ $("save-vendor-group").addEventListener("click",()=>{
 });
 renderVendorGroups();
 
+
+const VENDOR_LEDGER_KEY="oasis_vendor_ledger_v1";
+function renderVendorLedger(){
+ const vendors=[...new Set(read(VENDOR_GROUPS_KEY).map(x=>x.vendor).filter(Boolean))].sort(),sel=$("vendor-ledger-select"),old=sel.value;
+ sel.innerHTML='<option value="">Select vendor</option>';vendors.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.append(o)});sel.value=vendors.includes(old)?old:"";
+ const entries=read(VENDOR_LEDGER_KEY),balances=vendors.map(v=>{const e=entries.filter(x=>x.vendor===v),b=e.filter(x=>x.type==="bill").reduce((s,x)=>s+x.amount,0),p=e.filter(x=>x.type==="payment").reduce((s,x)=>s+x.amount,0);return {vendor:v,bills:b,paid:p,due:b-p}});
+ renderList("vendor-ledger-balances",balances,"No vendor balances.",x=>{const el=document.createElement("article");el.className="entry-card";const b=document.createElement("b");b.textContent=x.vendor;const p=document.createElement("p");p.textContent="Bills ₹"+x.bills.toFixed(2)+" · Paid ₹"+x.paid.toFixed(2)+" · Due ₹"+x.due.toFixed(2);el.append(b,p);return el});
+ const q=$("vendor-ledger-search").value.toLowerCase(),filtered=entries.filter(x=>(x.vendor+" "+x.note+" "+x.date).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+ renderList("vendor-ledger-history",filtered,"No transactions.",x=>{const el=document.createElement("article");el.className="entry-card";const b=document.createElement("b");b.textContent=x.vendor+" · "+(x.type==="bill"?"Bill received":"Payment made");const t=document.createElement("time");t.textContent=x.date;const p=document.createElement("p");p.textContent="₹"+x.amount.toFixed(2)+(x.note?" · "+x.note:"");el.append(b,t,p);return el});
+}
+$("vendor-ledger-search").addEventListener("input",renderVendorLedger);
+$("save-vendor-ledger").addEventListener("click",()=>{const vendor=$("vendor-ledger-select").value,date=$("vendor-ledger-date").value,amount=Number($("vendor-ledger-amount").value);if(!vendor||!date||!Number.isFinite(amount)||amount<=0){$("vendor-ledger-status").textContent="Select a vendor and enter a valid date and amount.";return}const rows=read(VENDOR_LEDGER_KEY);rows.push({id:"vled-"+Date.now(),vendor,date,amount,type:$("vendor-ledger-type").value,note:$("vendor-ledger-note").value.trim()});if(!write(VENDOR_LEDGER_KEY,rows)){$("vendor-ledger-status").textContent="Could not save entry.";return}$("vendor-ledger-amount").value="";$("vendor-ledger-note").value="";$("vendor-ledger-status").textContent="Saved on this device.";renderVendorLedger()});
+renderVendorLedger();
+
 function renderDocs(){const q=$("doc-search").value.toLowerCase();const a=read(KEYS.docs).filter(x=>(x.title+" "+x.category+" "+x.note+" "+x.file).toLowerCase().includes(q));renderList("docs-list",a,"No matching document references.",x=>card(x.title+" · "+x.category,x.file||"No file selected",x.note))}
 ["entry-search","client-search","doc-search"].forEach((id,i)=>$(id).addEventListener("input",[renderEntries,renderClients,renderDocs][i]));
 $("entry-date").value=new Date().toISOString().slice(0,10);
