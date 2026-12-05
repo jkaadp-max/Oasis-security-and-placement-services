@@ -22,3 +22,6 @@
 /* Master Control and three-admin team chat */
 .master-users{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
 .master-user{padding:18px}.master-user h3{font:800 16px Arial;margin:7px 0}.master-user p,.master-user li{font-size:11px;color:#61738a;line-height:1.6}.master-user ul{padding-left:18px;min-height:145px}.master-chat{padding:20px;margin-top:16px}.master-chat-log{height:240px;overflow:auto;display:flex;flex-direction:column;gap:9px;margin:14px 0}.master-chat-message{background:#f2f6fa;border-radius:9px;padding:10px 12px;margin:0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.master-chat-message time{font-size:9px;color:#8190a3}.master-chat-compose{display:grid;grid-template-columns:150px 1fr auto;gap:8px}.master-chat-compose button{border:0;border-radius:7px;padding:10px 15px;font-weight:700}@media(max-width:850px){.master-users{grid-template-columns:1fr}.master-user ul{min-height:0}}@media(max-width:600px){.master-chat-compose{grid-template-columns:1fr}.master-chat-compose button{min-height:40px}}
+
+/* Worker register */
+#workers .warning{margin-bottom:16px}.worker-record{overflow-wrap:anywhere}#save-worker{width:100%;border:0;border-radius:7px;padding:12px;margin-top:14px;cursor:pointer;font-weight:700}@media(max-width:850px){#workers .daybook-grid{grid-template-columns:1fr}}
