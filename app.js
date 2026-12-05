@@ -122,7 +122,7 @@ function assistantCommand(raw){
   const route=routes.find(r=>r.keys.some(k=>q==="open "+k||q==="go to "+k||q==="show "+k||q===k));
   if(route){go(route.id);say("Opening "+route.label+".");return}
   if(q.includes("help")||q==="what can you do"){
-    say("I am BD OASIS, your personal office assistant. I can open Dashboard, Post Studio, Smart Day Book, Cash in Hand, Money In and Out, Client Records and Office Data Center. I can search records, prepare a client form, add Day Book notes, prepare money entries, and read office and payment summaries. Try: prepare new client Acme, read office summary, read payment summary, prepare cash received 500, or add note followed by your note.");return
+    say("I am OASIS, your personal office assistant. I can open Dashboard, Post Studio, Smart Day Book, Cash in Hand, Money In and Out, Client Records and Office Data Center. I can search records, prepare a client form, add Day Book notes, prepare money entries, and read office and payment summaries. Try: prepare new client Acme, read office summary, read payment summary, prepare cash received 500, or add note followed by your note.");return
   }
   if(q.startsWith("prepare new client")||q.startsWith("add new client")){
     const name=text.replace(/^(prepare new client|add new client)\s*/i,"").trim();
