@@ -17,3 +17,8 @@
 
 /* Voice-first Oasis Assistant controls */
 .assistant-voice-controls{margin:10px 0 4px}.assistant-voice-controls label{margin:0 0 6px}.assistant-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.assistant-tools button{border:0;border-radius:7px;padding:10px;font-size:10px;font-weight:700;cursor:pointer}.assistant-tools #oasis-voice{grid-column:1/-1;min-height:43px}.assistant-tools button:disabled{opacity:.45;cursor:not-allowed}#oasis-voice-status{margin:7px 0 0;min-height:30px;padding:8px 10px;background:#f5f8fc;border-radius:7px;color:#52657e;font-size:10px}
+
+
+/* Master Control and three-admin team chat */
+.master-users{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+.master-user{padding:18px}.master-user h3{font:800 16px Arial;margin:7px 0}.master-user p,.master-user li{font-size:11px;color:#61738a;line-height:1.6}.master-user ul{padding-left:18px;min-height:145px}.master-chat{padding:20px;margin-top:16px}.master-chat-log{height:240px;overflow:auto;display:flex;flex-direction:column;gap:9px;margin:14px 0}.master-chat-message{background:#f2f6fa;border-radius:9px;padding:10px 12px;margin:0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.master-chat-message time{font-size:9px;color:#8190a3}.master-chat-compose{display:grid;grid-template-columns:150px 1fr auto;gap:8px}.master-chat-compose button{border:0;border-radius:7px;padding:10px 15px;font-weight:700}@media(max-width:850px){.master-users{grid-template-columns:1fr}.master-user ul{min-height:0}}@media(max-width:600px){.master-chat-compose{grid-template-columns:1fr}.master-chat-compose button{min-height:40px}}
