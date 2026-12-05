@@ -289,3 +289,29 @@ function renderCashbook(){
 $("cashbook-add-in").addEventListener("click",()=>{$("money-type").value="in";$("money-account").value="cash";$("money-type").dispatchEvent(new Event("change"));$("money-amount").focus();$("money-status").textContent="Enter the cash received in the transaction form above, then save it."});
 $("cashbook-add-out").addEventListener("click",()=>{$("money-type").value="out";$("money-account").value="cash";$("money-type").dispatchEvent(new Event("change"));$("money-amount").focus();$("money-status").textContent="Enter the cash payment in the transaction form above, then save it."});
 $("cashbook-search").addEventListener("input",renderCashbook);
+
+
+/* Master Control prototype: three equal administrator profiles and local-only team chat. */
+const MASTER_CHAT_KEY="oasis_master_chat_v1",MASTER_NAMES_KEY="oasis_master_names_v1";
+function renderMasterChat(){
+ const log=$("master-chat-log");if(!log)return;
+ let messages=[];try{messages=JSON.parse(localStorage.getItem(MASTER_CHAT_KEY)||"[]")}catch{}
+ log.textContent="";
+ if(!messages.length){const p=document.createElement("p");p.className="empty-state";p.textContent="No messages yet. This prototype chat is saved only on this device.";log.append(p);return}
+ messages.slice(-100).forEach(m=>{const p=document.createElement("p");p.className="master-chat-message";const b=document.createElement("b");b.textContent=m.sender+" · ";const t=document.createElement("time");t.textContent=new Date(m.created).toLocaleString("en-IN");const body=document.createElement("span");body.textContent=m.text;p.append(b,t,document.createElement("br"),body);log.append(p)});
+ log.scrollTop=log.scrollHeight;
+}
+function saveMasterNames(){
+ const names=[1,2,3].map(n=>$("admin-name-"+n)?.value.trim()||"Administrator "+n);
+ try{localStorage.setItem(MASTER_NAMES_KEY,JSON.stringify(names))}catch{}
+}
+try{const saved=JSON.parse(localStorage.getItem(MASTER_NAMES_KEY)||"[]");[1,2,3].forEach(n=>{if($("admin-name-"+n)&&saved[n-1])$("admin-name-"+n).value=saved[n-1]})}catch{}
+[1,2,3].forEach(n=>$("admin-name-"+n)?.addEventListener("change",saveMasterNames));
+$("master-chat-send")?.addEventListener("click",()=>{
+ const input=$("master-chat-message"),message=input.value.trim();if(!message)return;
+ let messages=[];try{messages=JSON.parse(localStorage.getItem(MASTER_CHAT_KEY)||"[]")}catch{}
+ messages.push({sender:$("master-chat-sender").value,text:message,created:Date.now()});
+ try{localStorage.setItem(MASTER_CHAT_KEY,JSON.stringify(messages));input.value="";renderMasterChat()}catch{alert("Could not save message in this browser.")}
+});
+$("master-chat-message")?.addEventListener("keydown",e=>{if(e.key==="Enter")$("master-chat-send").click()});
+renderMasterChat();
