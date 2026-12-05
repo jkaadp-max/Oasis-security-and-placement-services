@@ -4,7 +4,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("today").textContent=new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",data:"Office Data Center",assistant:"Oasis AI Search"};
+const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",data:"Office Data Center",assistant:"Oasis AI Search"};
 function go(id){document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===id));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==id));$("page-title").textContent=titles[id]||"OASIS AI";if(id==="dashboard")metrics()}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
@@ -47,6 +47,34 @@ function renderClients(){
 function resetClientForm(){editingClientId=null;["client-name","client-person","client-phone","client-email","client-address","client-need","client-fee","client-history","client-notes","client-followup"].forEach(id=>$(id).value="");$("client-status").value="New lead";$("client-payment").value="Not billed";$("client-form-title").textContent="Add a client";$("save-client").textContent="Save client record";$("cancel-client-edit").classList.add("hidden")}
 function editClient(id){const x=read(KEYS.clients).find(c=>c.id===id);if(!x)return;editingClientId=id;const fields={"client-name":"name","client-person":"person","client-phone":"phone","client-email":"email","client-address":"address","client-need":"need","client-fee":"fee","client-history":"history","client-notes":"notes","client-followup":"followup","client-status":"status","client-payment":"payment"};Object.entries(fields).forEach(([field,key])=>$(field).value=x[key]??(key==="phone"?x.contact??"": ""));$("client-form-title").textContent="Edit client profile";$("save-client").textContent="Update client record";$("cancel-client-edit").classList.remove("hidden");$("client-name").focus()}
 function deleteClient(id){if(!confirm("Delete this client and its payment history from this browser?"))return;const next=read(KEYS.clients).filter(c=>c.id!==id);if(!write(KEYS.clients,next)){alert("Could not update browser storage.");return}if(editingClientId===id)resetClientForm();renderClients();metrics()}
+
+// Worker register prototype: stores only Aadhaar last four digits, never a full number.
+const WORKERS_KEY="oasis_workers_v1";
+function renderWorkers(){
+ const q=$("worker-search").value.toLowerCase(),all=read(WORKERS_KEY);
+ const matches=all.filter(w=>[w.name,w.place,w.role,w.phone,w.aadhaarLast4,w.aadhaarStatus].join(" ").toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+ $("workers-count").textContent=all.length+" saved worker record"+(all.length===1?"":"s")+" · "+matches.length+" shown";
+ renderList("workers-list",matches,"No matching worker records.",w=>{
+  const el=document.createElement("article");el.className="entry-card";
+  const h=document.createElement("b");h.textContent=w.name;
+  const meta=document.createElement("time");meta.textContent="Added "+new Date(w.created).toLocaleDateString("en-IN");
+  const p=document.createElement("p");p.textContent=[w.place?"Posting: "+w.place:"",w.role?"Role: "+w.role:"",w.phone?"Contact: "+w.phone:"",w.aadhaarLast4?"Aadhaar ending "+w.aadhaarLast4:"Aadhaar digits not recorded", "Verification: "+w.aadhaarStatus, w.photoName?"Photo selected: "+w.photoName:"No photo reference"].filter(Boolean).join(" · ");
+  const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete record";del.addEventListener("click",()=>{if(!confirm("Delete this worker record from this browser?"))return;write(WORKERS_KEY,read(WORKERS_KEY).filter(x=>x.id!==w.id));renderWorkers()});
+  el.append(h,meta,p,del);return el;
+ });
+}
+$("worker-photo").addEventListener("change",()=>{$("worker-photo-name").textContent=$("worker-photo").files[0]?.name||"Photo is not uploaded or saved."});
+$("worker-search").addEventListener("input",renderWorkers);
+$("save-worker").addEventListener("click",()=>{
+ const name=$("worker-name").value.trim(),place=$("worker-place").value.trim(),last4=$("worker-aadhaar-last4").value.trim();
+ if(!name||!place){$("worker-status").textContent="Enter the worker name and posting location.";return}
+ if(last4&&!/^\\d{4}$/.test(last4)){$("worker-status").textContent="Enter exactly four digits only, or leave this field blank.";return}
+ const rows=read(WORKERS_KEY);rows.push({id:"worker-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,place,role:$("worker-role").value.trim(),phone:$("worker-phone").value.trim(),aadhaarLast4:last4,aadhaarStatus:$("worker-aadhaar-status").value,photoName:$("worker-photo").files[0]?.name||"",created:Date.now()});
+ if(!write(WORKERS_KEY,rows)){$("worker-status").textContent="Could not save. Browser storage may be full.";return}
+ ["worker-name","worker-place","worker-role","worker-phone","worker-aadhaar-last4","worker-photo"].forEach(id=>$(id).value="");$("worker-aadhaar-status").value="Not checked";$("worker-photo-name").textContent="Photo is not uploaded or saved.";$("worker-status").textContent="Worker record saved on this device only.";renderWorkers();
+});
+renderWorkers();
+
 function renderDocs(){const q=$("doc-search").value.toLowerCase();const a=read(KEYS.docs).filter(x=>(x.title+" "+x.category+" "+x.note+" "+x.file).toLowerCase().includes(q));renderList("docs-list",a,"No matching document references.",x=>card(x.title+" · "+x.category,x.file||"No file selected",x.note))}
 ["entry-search","client-search","doc-search"].forEach((id,i)=>$(id).addEventListener("input",[renderEntries,renderClients,renderDocs][i]));
 $("entry-date").value=new Date().toISOString().slice(0,10);
