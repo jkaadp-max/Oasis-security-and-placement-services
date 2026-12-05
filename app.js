@@ -122,7 +122,32 @@ function assistantCommand(raw){
   const route=routes.find(r=>r.keys.some(k=>q==="open "+k||q==="go to "+k||q==="show "+k||q===k));
   if(route){go(route.id);say("Opening "+route.label+".");return}
   if(q.includes("help")||q==="what can you do"){
-    say("I can open every workspace section, including Money In and Out and Cash in Hand. I can search records, add a Day Book note, prepare a transaction form, and read cash and bank totals. Try: open cash in hand, read balances, prepare cash received 500, add note followed by your note, or search followed by a keyword.");return
+    say("I am BD OASIS, your personal office assistant. I can open Dashboard, Post Studio, Smart Day Book, Cash in Hand, Money In and Out, Client Records and Office Data Center. I can search records, prepare a client form, add Day Book notes, prepare money entries, and read office and payment summaries. Try: prepare new client Acme, read office summary, read payment summary, prepare cash received 500, or add note followed by your note.");return
+  }
+  if(q.startsWith("prepare new client")||q.startsWith("add new client")){
+    const name=text.replace(/^(prepare new client|add new client)\s*/i,"").trim();
+    go("clients");resetClientForm();
+    if(name)$("client-name").value=name;
+    $("client-name").focus();
+    say(name?"I opened a new client form for "+name+". Add only details you are authorised to store, review them, and tap Save client record.":"I opened a blank client form. Enter the details and save when ready.");return
+  }
+  if(q.startsWith("search client ")||q.startsWith("find client ")){
+    const term=text.replace(/^(search client|find client)\s+/i,"").trim();
+    go("clients");$("client-search").value=term;$("client-search").dispatchEvent(new Event("input"));
+    const count=$("clients-list").querySelectorAll(".client-record").length;
+    say(count?"I found "+count+" matching client records. They are displayed in Client Records.":"I could not find a matching client record.");return
+  }
+  if(q.includes("read payment summary")||q.includes("payment summary")||q.includes("client payment summary")){
+    const clients=read(KEYS.clients);
+    const fees=clients.reduce((n,c)=>n+(Number(c.fee)||0),0);
+    const received=clients.reduce((n,c)=>n+(c.payments||[]).reduce((s,p)=>s+(Number(p.amount)||0),0),0);
+    const pending=Math.max(0,fees-received);
+    say("Across "+clients.length+" client records, agreed fees total "+money(fees)+", payments recorded total "+money(received)+", and the calculated remaining amount is "+money(pending)+". Please verify this summary against your accounts.");return
+  }
+  if(q.includes("read office summary")||q.includes("office summary")||q==="what is happening in the office"){
+    const clients=read(KEYS.clients),entries=read(KEYS.entries),docs=read(KEYS.docs);
+    const cash=$("ledger-cash")?.textContent||"not available",bank=$("ledger-bank")?.textContent||"not available";
+    say("Here is your office summary. You have "+clients.length+" client records, "+entries.length+" Day Book entries, and "+docs.length+" document references. Recorded cash in hand is "+cash+" and recorded bank balance is "+bank+". These are local browser records, not a verified bank feed.");return
   }
   if(q.includes("cash in hand")||q.includes("cashbook")||q.includes("cash book")){
     openDaybook("cash-in-hand-section");say("Opening the Cash in Hand section.");return
