@@ -28,7 +28,7 @@ for each row execute procedure public.oasis_create_admin_profile();
 
 create table if not exists public.oasis_records (
   id uuid primary key default gen_random_uuid(),
-  record_type text not null check (record_type in ('daybook','ledger','client','document','post','settings','worker','vendor_group','vendor_ledger')),
+  record_type text not null check (record_type in ('daybook','ledger','client','document','post','settings','worker','vendor_group','vendor_ledger','vendor_bill')),
   payload jsonb not null default '{}'::jsonb,
   created_by uuid not null references auth.users(id),
   updated_by uuid not null references auth.users(id),
