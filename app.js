@@ -4,7 +4,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("today").textContent=new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",data:"Office Data Center",assistant:"Oasis AI Search"};
+const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",data:"Office Data Center",assistant:"Oasis AI Search"};
 function go(id){document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===id));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==id));$("page-title").textContent=titles[id]||"OASIS AI";if(id==="dashboard")metrics()}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
