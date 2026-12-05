@@ -4,7 +4,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("today").textContent=new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",data:"Office Data Center",assistant:"Oasis AI Search"};
+const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",data:"Office Data Center",assistant:"Oasis AI Search"};
 function go(id){document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===id));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==id));$("page-title").textContent=titles[id]||"OASIS AI";if(id==="dashboard")metrics()}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
@@ -74,6 +74,33 @@ $("save-worker").addEventListener("click",()=>{
  ["worker-name","worker-place","worker-role","worker-phone","worker-aadhaar-last4","worker-photo"].forEach(id=>$(id).value="");$("worker-aadhaar-status").value="Not checked";$("worker-photo-name").textContent="Photo is not uploaded or saved.";$("worker-status").textContent="Worker record saved on this device only.";renderWorkers();
 });
 renderWorkers();
+
+
+// Vendor and group arrival register (local browser prototype).
+const VENDOR_GROUPS_KEY="oasis_vendor_groups_v1";
+function renderVendorGroups(){
+ const q=$("vendor-search").value.toLowerCase(),rows=read(VENDOR_GROUPS_KEY);
+ const filtered=rows.filter(v=>[v.vendor,v.contact,v.phone,v.service,v.group,v.arrivalDate,...v.workers].join(" ").toLowerCase().includes(q)).sort((a,b)=>b.arrivalDate.localeCompare(a.arrivalDate)||b.created-a.created);
+ $("vendor-count").textContent=rows.length+" vendor group"+(rows.length===1?"":"s")+" · "+filtered.length+" shown";
+ renderList("vendor-groups-list",filtered,"No matching vendor groups.",v=>{
+  const el=document.createElement("article");el.className="entry-card";
+  const b=document.createElement("b");b.textContent=v.vendor+" · "+(v.group||"Unassigned group");
+  const time=document.createElement("time");time.textContent="Arrival date: "+v.arrivalDate;
+  const p=document.createElement("p");p.textContent=[v.contact?"Contact: "+v.contact:"",v.phone?"Phone: "+v.phone:"",v.service?"Service: "+v.service:"","Workers ("+v.workers.length+"): "+v.workers.join(", ")].filter(Boolean).join(" · ");
+  const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete group";del.addEventListener("click",()=>{if(!confirm("Delete this vendor group record from this browser?"))return;write(VENDOR_GROUPS_KEY,read(VENDOR_GROUPS_KEY).filter(x=>x.id!==v.id));renderVendorGroups()});
+  el.append(b,time,p,del);return el;
+ });
+}
+$("vendor-search").addEventListener("input",renderVendorGroups);
+$("save-vendor-group").addEventListener("click",()=>{
+ const vendor=$("vendor-name").value.trim(),arrivalDate=$("vendor-arrival-date").value,workers=$("vendor-worker-names").value.split(/\\r?\\n/).map(n=>n.trim()).filter(Boolean);
+ if(!vendor||!arrivalDate||!workers.length){$("vendor-status").textContent="Enter vendor name, arrival date and at least one worker name.";return}
+ const rows=read(VENDOR_GROUPS_KEY);rows.push({id:"vendor-group-"+Date.now(),vendor,contact:$("vendor-contact").value.trim(),phone:$("vendor-phone").value.trim(),service:$("vendor-service").value.trim(),group:$("vendor-group").value.trim(),arrivalDate,workers,created:Date.now()});
+ if(!write(VENDOR_GROUPS_KEY,rows)){$("vendor-status").textContent="Could not save. Browser storage may be full.";return}
+ ["vendor-name","vendor-contact","vendor-phone","vendor-service","vendor-group","vendor-arrival-date","vendor-worker-names"].forEach(id=>$(id).value="");
+ $("vendor-status").textContent="Vendor group saved on this device only.";renderVendorGroups();
+});
+renderVendorGroups();
 
 function renderDocs(){const q=$("doc-search").value.toLowerCase();const a=read(KEYS.docs).filter(x=>(x.title+" "+x.category+" "+x.note+" "+x.file).toLowerCase().includes(q));renderList("docs-list",a,"No matching document references.",x=>card(x.title+" · "+x.category,x.file||"No file selected",x.note))}
 ["entry-search","client-search","doc-search"].forEach((id,i)=>$(id).addEventListener("input",[renderEntries,renderClients,renderDocs][i]));
