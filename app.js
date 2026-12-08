@@ -506,17 +506,55 @@ $("scan-photo")?.addEventListener("change",()=>{
  if(file){scanPreviewUrl=URL.createObjectURL(file);$("scan-preview").src=scanPreviewUrl;$("scan-preview").classList.remove("hidden");$("scan-title").value=file.name.replace(/\.[^.]+$/,"");$("scan-status").textContent="Photo selected. Tap Read text from photo."}
  else{$("scan-preview").classList.add("hidden");$("scan-status").textContent="Choose a photo to begin."}
 });
+async function prepareOcrImage(file){
+ const image=await createImageBitmap(file);
+ const scale=Math.min(1,2600/Math.max(image.width,image.height));
+ const canvas=document.createElement("canvas");
+ canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ ctx.drawImage(image,0,0,canvas.width,canvas.height);
+ const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+ for(let i=0;i<pixels.data.length;i+=4){
+  const gray=0.299*pixels.data[i]+0.587*pixels.data[i+1]+0.114*pixels.data[i+2];
+  const enhanced=Math.max(0,Math.min(255,(gray-128)*1.25+128));
+  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=enhanced;
+ }
+ ctx.putImageData(pixels,0,0);
+ return await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+}
 $("scan-read")?.addEventListener("click",async()=>{
  if(!selectedScanFile)return;
- if(!window.Tesseract){$("scan-status").textContent="OCR engine did not load. Check internet access and reload the app.";return}
- $("scan-read").disabled=true;$("scan-status").textContent="Reading the photo… Keep the app open. Large images may take some time.";
+ if(!window.Tesseract||typeof Tesseract.createWorker!=="function"){
+  $("scan-status").textContent="OCR engine is unavailable. Connect to the internet, close and reopen the app, then try again.";return
+ }
+ $("scan-read").disabled=true;$("scan-status").textContent="Preparing photo for text recognition…";
+ let worker=null;
  try{
-  const result=await Tesseract.recognize(selectedScanFile,"eng",{logger:m=>{if(m.status==="recognizing text")$("scan-status").textContent="Reading text… "+Math.round((m.progress||0)*100)+"%"}});
+  const language=$("scan-language")?.value||"eng";
+  const workerOptions={
+   workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+   corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core.wasm.js",
+   langPath:"https://tessdata.projectnaptha.com/4.0.0",
+   logger:m=>{
+    if(m.status==="loading language traineddata")$("scan-status").textContent="Downloading recognition language… "+Math.round((m.progress||0)*100)+"%";
+    else if(m.status==="recognizing text")$("scan-status").textContent="Reading photo… "+Math.round((m.progress||0)*100)+"%";
+    else if(m.status)$("scan-status").textContent=m.status+"…";
+   }
+  };
+  worker=await Tesseract.createWorker(language,1,workerOptions);
+  await worker.setParameters({preserve_interword_spaces:"1"});
+  const imageBlob=await prepareOcrImage(selectedScanFile);
+  const result=await worker.recognize(imageBlob);
   $("scan-text").value=(result.data.text||"").trim();
   $("scan-save").disabled=!$("scan-text").value.trim();
-  $("scan-status").textContent=$("scan-text").value.trim()?"Text extracted. Review and correct it before saving.":"No readable text found. Try a sharper, brighter photo.";
- }catch(err){$("scan-status").textContent="Could not read this photo. Try another clear image."}
- finally{$("scan-read").disabled=false}
+  $("scan-status").textContent=$("scan-text").value.trim()?"Text extracted. Correct names, dates and amounts before saving.":"No text found. Try a closer, sharper photo with the page flat and good lighting.";
+ }catch(err){
+  const reason=String(err?.message||err||"").slice(0,180);
+  $("scan-status").textContent="Recognition failed: "+(reason||"OCR could not start")+". Check internet access and try again.";
+ }finally{
+  if(worker){try{await worker.terminate()}catch{}}
+  $("scan-read").disabled=false;
+ }
 });
 $("scan-text")?.addEventListener("input",()=>{$("scan-save").disabled=!$("scan-text").value.trim()});
 $("scan-clear")?.addEventListener("click",()=>{
