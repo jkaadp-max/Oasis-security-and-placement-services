@@ -62,6 +62,15 @@
 <aside id="oasis-assistant-panel" class="assistant-drawer hidden" aria-label="Oasis AI assistant">
   <div class="assistant-drawer-head"><div><small>OASIS · PERSONAL OFFICE AI</small><h3>OASIS Assistant</h3></div><button id="oasis-assistant-close" aria-label="Close assistant">×</button></div>
   <p class="assistant-intro">I am OASIS, your office voice assistant. I can navigate your workspace, find records, prepare client and payment forms, add Day Book notes, and read office summaries.</p>
+  <section class="chatgpt-share">
+    <label for="chatgpt-request">Ask ChatGPT about your Oasis work</label>
+    <textarea id="chatgpt-request" rows="3" maxlength="3000" placeholder="Example: Prepare a new vendor invoice entry for ABC Services…"></textarea>
+    <div class="chatgpt-share-actions">
+      <button id="chatgpt-share" class="primary" type="button">Share with ChatGPT</button>
+      <button id="chatgpt-copy" class="secondary" type="button">Copy prompt</button>
+    </div>
+    <p id="chatgpt-share-status" class="local-note" aria-live="polite">No API key needed. Your typed request is shared only when you tap a button. Oasis records are not sent automatically.</p>
+  </section>
   <div id="oasis-chat-log" class="assistant-chat-log" aria-live="polite"><p class="assistant-bubble">Hello! I am OASIS. Try “Open Client Records”, “Prepare new client”, “Add note meeting with client”, “Read office summary”, or “Search security staff”.</p></div>
   <div class="assistant-compose"><input id="oasis-command" placeholder="Tell Oasis what to do…" autocomplete="off"><button id="oasis-send" class="primary">Send</button></div>
   <div class="assistant-voice-controls"><label for="oasis-voice-language">Assistant language</label><select id="oasis-voice-language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="ur-IN">Urdu</option></select></div><div class="assistant-tools"><button id="oasis-voice" class="primary">🎙 Talk to OASIS</button><button id="oasis-stop-listening" class="secondary" disabled>Stop listening</button><button id="oasis-stop-speaking" class="secondary">Stop speaking</button></div><p id="oasis-voice-status" class="voice-status" aria-live="polite">Tap Talk to OASIS, allow microphone access, and speak a command.</p>
