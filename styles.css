@@ -25,3 +25,12 @@
 
 /* Worker register */
 #workers .warning{margin-bottom:16px}.worker-record{overflow-wrap:anywhere}#save-worker{width:100%;border:0;border-radius:7px;padding:12px;margin-top:14px;cursor:pointer;font-weight:700}@media(max-width:850px){#workers .daybook-grid{grid-template-columns:1fr}}
+
+
+/* Explicit, user-initiated no-API handoff to ChatGPT */
+.chatgpt-share{border:1px solid #dce6f2;background:#f7f9fc;border-radius:11px;padding:12px;margin:8px 0 12px}
+.chatgpt-share label{display:block;font-size:10px;font-weight:700;color:#53677f;margin:0 0 7px}
+.chatgpt-share textarea{width:100%;min-height:74px;resize:vertical;border:1px solid #dce3ec;border-radius:7px;padding:10px;font:11px Arial;color:#344761;background:#fff}
+.chatgpt-share-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.chatgpt-share-actions button{min-height:38px;border:0;border-radius:7px;padding:9px;font-size:10px;font-weight:700;cursor:pointer}
+.chatgpt-share .local-note{margin:8px 0 0}
