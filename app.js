@@ -457,7 +457,7 @@ function buildChatGPTPrompt(){
   "",
   "My request:",
   request
- ].join("\\n");
+ ].join("\n");
 }
 async function copyChatGPTPrompt(){
  const prompt=buildChatGPTPrompt();if(!prompt)return;
