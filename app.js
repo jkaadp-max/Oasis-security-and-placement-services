@@ -92,29 +92,48 @@ renderWorkers();
 const VENDOR_GROUPS_KEY="oasis_vendor_groups_v1";
 function renderVendorGroups(){
  const q=$("vendor-search").value.toLowerCase(),rows=read(VENDOR_GROUPS_KEY);
- const filtered=rows.filter(v=>[v.vendor,v.contact,v.phone,v.service,v.group,v.arrivalDate,...v.workers].join(" ").toLowerCase().includes(q)).sort((a,b)=>b.arrivalDate.localeCompare(a.arrivalDate)||b.created-a.created);
- $("vendor-count").textContent=rows.length+" vendor group"+(rows.length===1?"":"s")+" · "+filtered.length+" shown";
- renderList("vendor-groups-list",filtered,"No matching vendor groups.",v=>{
-  const el=document.createElement("article");el.className="entry-card";
-  const b=document.createElement("b");b.textContent=v.vendor+" · "+(v.group||"Unassigned group");
-  const time=document.createElement("time");time.textContent="Arrival date: "+v.arrivalDate;
-  const p=document.createElement("p");p.textContent=[v.contact?"Contact: "+v.contact:"",v.phone?"Phone: "+v.phone:"",v.service?"Service: "+v.service:"","Workers ("+v.workers.length+"): "+v.workers.join(", ")].filter(Boolean).join(" · ");
-  const actions=document.createElement("div");actions.className="actions";
-  const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit vendor group";edit.addEventListener("click",()=>{
-   const vendor=prompt("Vendor name:",v.vendor);if(vendor===null)return;
-   const contact=prompt("Contact person:",v.contact||"");if(contact===null)return;
-   const phone=prompt("Phone:",v.phone||"");if(phone===null)return;
-   const service=prompt("Service/work supplied:",v.service||"");if(service===null)return;
-   const group=prompt("Group name:",v.group||"");if(group===null)return;
-   const arrivalDate=prompt("Arrival date (YYYY-MM-DD):",v.arrivalDate);if(arrivalDate===null)return;
-   const workerText=prompt("Worker names (separate with commas):",v.workers.join(", "));if(workerText===null)return;
-   if(!vendor.trim()||!arrivalDate.trim()||!workerText.trim()){alert("Vendor, arrival date and at least one worker are required.");return}
-   const rows=read(VENDOR_GROUPS_KEY),i=rows.findIndex(x=>x.id===v.id);if(i<0)return;
-   rows[i]={...rows[i],vendor:vendor.trim(),contact:contact.trim(),phone:phone.trim(),service:service.trim(),group:group.trim(),arrivalDate:arrivalDate.trim(),workers:workerText.split(",").map(x=>x.trim()).filter(Boolean),updated:Date.now()};
-   if(!write(VENDOR_GROUPS_KEY,rows)){alert("Could not update vendor group.");return}renderVendorGroups();renderVendorLedger();renderVendorBills();
+ const names=[...new Set(rows.map(v=>(v.vendor||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ const filteredNames=names.filter(name=>rows.some(v=>v.vendor.trim()===name&&[v.vendor,v.contact,v.phone,v.service,v.group,v.arrivalDate,...(v.workers||[])].join(" ").toLowerCase().includes(q)));
+ $("vendor-count").textContent=names.length+" vendors · "+filteredNames.length+" shown";
+ const host=$("vendor-groups-list");host.textContent="";
+ if(!filteredNames.length){const p=document.createElement("p");p.className="empty-state";p.textContent="No matching vendors. Add a vendor using the form.";host.append(p);return}
+ filteredNames.forEach(name=>{
+  const vendorRows=rows.filter(v=>(v.vendor||"").trim()===name).sort((a,b)=>b.arrivalDate.localeCompare(a.arrivalDate)||b.created-a.created);
+  const wrap=document.createElement("section");wrap.className="entry-card vendor-chamber";
+  const head=document.createElement("div");head.className="vendor-chamber-head";
+  const title=document.createElement("b");title.textContent=name;
+  const meta=document.createElement("time");meta.textContent=vendorRows.length+" group record"+(vendorRows.length===1?"":"s");
+  head.append(title,meta);wrap.append(head);
+  const latest=vendorRows[0];
+  const profile=document.createElement("p");profile.textContent=[latest.contact?"Contact: "+latest.contact:"",latest.phone?"Phone: "+latest.phone:"",latest.service?"Service: "+latest.service:""].filter(Boolean).join(" · ")||"Vendor details can be added through a group entry.";
+  wrap.append(profile);
+  vendorRows.forEach(v=>{
+   const group=document.createElement("div");group.className="vendor-group-chamber";
+   const b=document.createElement("b");b.textContent=(v.group||"Unassigned group")+" · "+v.arrivalDate;
+   const p=document.createElement("p");p.textContent="Workers ("+(v.workers||[]).length+"): "+(v.workers||[]).join(", ");
+   group.append(b,p);
+   const actions=document.createElement("div");actions.className="actions";
+   const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit group";edit.addEventListener("click",()=>{
+    const vendor=prompt("Vendor name:",v.vendor);if(vendor===null)return;
+    const contact=prompt("Contact person:",v.contact||"");if(contact===null)return;
+    const phone=prompt("Phone:",v.phone||"");if(phone===null)return;
+    const service=prompt("Service/work supplied:",v.service||"");if(service===null)return;
+    const groupName=prompt("Group name:",v.group||"");if(groupName===null)return;
+    const arrivalDate=prompt("Arrival date (YYYY-MM-DD):",v.arrivalDate);if(arrivalDate===null)return;
+    const workerText=prompt("Worker names (separate with commas):",(v.workers||[]).join(", "));if(workerText===null)return;
+    if(!vendor.trim()||!arrivalDate.trim()||!workerText.trim()){alert("Vendor, arrival date and at least one worker are required.");return}
+    const all=read(VENDOR_GROUPS_KEY),i=all.findIndex(x=>x.id===v.id);if(i<0)return;
+    all[i]={...all[i],vendor:vendor.trim(),contact:contact.trim(),phone:phone.trim(),service:service.trim(),group:groupName.trim(),arrivalDate:arrivalDate.trim(),workers:workerText.split(",").map(x=>x.trim()).filter(Boolean),updated:Date.now()};
+    if(!write(VENDOR_GROUPS_KEY,all)){alert("Could not update vendor group.");return}
+    renderVendorGroups();renderVendorLedger();renderVendorBills();
+   });
+   const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete group";del.addEventListener("click",()=>{
+    if(!confirm("Delete this vendor group record?"))return;
+    write(VENDOR_GROUPS_KEY,read(VENDOR_GROUPS_KEY).filter(x=>x.id!==v.id));renderVendorGroups();renderVendorLedger();renderVendorBills();
+   });
+   actions.append(edit,del);group.append(actions);wrap.append(group);
   });
-  const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete group";del.addEventListener("click",()=>{if(!confirm("Delete this vendor group record from this browser?"))return;write(VENDOR_GROUPS_KEY,read(VENDOR_GROUPS_KEY).filter(x=>x.id!==v.id));renderVendorGroups();renderVendorLedger();renderVendorBills()});
-  actions.append(edit,del);el.append(b,time,p,actions);return el;
+  host.append(wrap);
  });
 }
 $("vendor-search").addEventListener("input",renderVendorGroups);
