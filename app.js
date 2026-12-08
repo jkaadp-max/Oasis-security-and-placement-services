@@ -486,3 +486,53 @@ $("chatgpt-share")?.addEventListener("click",async()=>{
   else{$("chatgpt-share-status").textContent="Sharing is unavailable. Use Copy prompt, then paste it into ChatGPT."}
  }
 });
+
+
+/* Scan & Upload: local OCR with explicit human review before saving. */
+const SCANS_KEY="oasis_scans_v1";
+let selectedScanFile=null;
+let scanPreviewUrl=null;
+function renderScanHistory(){
+ const rows=read(SCANS_KEY).sort((a,b)=>b.created-a.created);
+ renderList("scan-history",rows,"No scans saved yet.",s=>{
+  const el=card(s.title||s.name||"Scanned document",new Date(s.created).toLocaleString("en-IN"),(s.category||"Other")+" · "+(s.text||"").slice(0,240));
+  return el;
+ });
+}
+$("scan-photo")?.addEventListener("change",()=>{
+ const file=$("scan-photo").files?.[0];selectedScanFile=file||null;
+ $("scan-read").disabled=!file;$("scan-save").disabled=true;$("scan-text").value="";
+ if(scanPreviewUrl)URL.revokeObjectURL(scanPreviewUrl);
+ if(file){scanPreviewUrl=URL.createObjectURL(file);$("scan-preview").src=scanPreviewUrl;$("scan-preview").classList.remove("hidden");$("scan-title").value=file.name.replace(/\.[^.]+$/,"");$("scan-status").textContent="Photo selected. Tap Read text from photo."}
+ else{$("scan-preview").classList.add("hidden");$("scan-status").textContent="Choose a photo to begin."}
+});
+$("scan-read")?.addEventListener("click",async()=>{
+ if(!selectedScanFile)return;
+ if(!window.Tesseract){$("scan-status").textContent="OCR engine did not load. Check internet access and reload the app.";return}
+ $("scan-read").disabled=true;$("scan-status").textContent="Reading the photo… Keep the app open. Large images may take some time.";
+ try{
+  const result=await Tesseract.recognize(selectedScanFile,"eng",{logger:m=>{if(m.status==="recognizing text")$("scan-status").textContent="Reading text… "+Math.round((m.progress||0)*100)+"%"}});
+  $("scan-text").value=(result.data.text||"").trim();
+  $("scan-save").disabled=!$("scan-text").value.trim();
+  $("scan-status").textContent=$("scan-text").value.trim()?"Text extracted. Review and correct it before saving.":"No readable text found. Try a sharper, brighter photo.";
+ }catch(err){$("scan-status").textContent="Could not read this photo. Try another clear image."}
+ finally{$("scan-read").disabled=false}
+});
+$("scan-text")?.addEventListener("input",()=>{$("scan-save").disabled=!$("scan-text").value.trim()});
+$("scan-clear")?.addEventListener("click",()=>{
+ selectedScanFile=null;$("scan-photo").value="";$("scan-text").value="";$("scan-title").value="";$("scan-preview").removeAttribute("src");$("scan-preview").classList.add("hidden");$("scan-read").disabled=true;$("scan-save").disabled=true;$("scan-status").textContent="Choose a photo to begin.";if(scanPreviewUrl)URL.revokeObjectURL(scanPreviewUrl);scanPreviewUrl=null;
+});
+$("scan-copy")?.addEventListener("click",async()=>{
+ const text=$("scan-text").value.trim();if(!text){$("scan-save-status").textContent="There is no text to copy.";return}
+ try{await navigator.clipboard.writeText(text);$("scan-save-status").textContent="Extracted text copied."}
+ catch{$("scan-text").focus();$("scan-text").select();$("scan-save-status").textContent="Select the text above and copy it manually."}
+});
+$("scan-save")?.addEventListener("click",()=>{
+ const text=$("scan-text").value.trim(),title=$("scan-title").value.trim();
+ if(!text){$("scan-save-status").textContent="Review and enter the extracted text first.";return}
+ const rows=read(KEYS.docs);rows.push({id:"scan-"+Date.now(),title:title||"Scanned document",category:$("scan-category").value,note:text,fileName:selectedScanFile?.name||"",source:"Photo OCR · reviewed by user",created:Date.now()});
+ if(!write(KEYS.docs,rows)){$("scan-save-status").textContent="Could not save. Browser storage may be full.";return}
+ $("scan-save-status").textContent="Reviewed text saved in Office Data Center document index on this device. The original image is not uploaded.";
+ $("scan-save").disabled=true;renderScanHistory();metrics();
+});
+renderScanHistory();
