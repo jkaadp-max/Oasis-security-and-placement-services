@@ -59,8 +59,20 @@ function renderWorkers(){
   const h=document.createElement("b");h.textContent=w.name;
   const meta=document.createElement("time");meta.textContent="Added "+new Date(w.created).toLocaleDateString("en-IN");
   const p=document.createElement("p");p.textContent=[w.place?"Posting: "+w.place:"",w.role?"Role: "+w.role:"",w.phone?"Contact: "+w.phone:"",w.aadhaarLast4?"Aadhaar ending "+w.aadhaarLast4:"Aadhaar digits not recorded", "Verification: "+w.aadhaarStatus, w.photoName?"Photo selected: "+w.photoName:"No photo reference"].filter(Boolean).join(" · ");
+  const actions=document.createElement("div");actions.className="actions";
+  const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit worker";edit.addEventListener("click",()=>{
+   const name=prompt("Worker name:",w.name);if(name===null)return;
+   const place=prompt("Posting location:",w.place);if(place===null)return;
+   const role=prompt("Job role:",w.role||"");if(role===null)return;
+   const phone=prompt("Contact number:",w.phone||"");if(phone===null)return;
+   const last4=prompt("Aadhaar last four digits only (leave blank if not recorded):",w.aadhaarLast4||"");if(last4===null)return;
+   if(last4&&!/^[0-9]{4}$/.test(last4)){alert("Enter exactly four digits only.");return}
+   const rows=read(WORKERS_KEY),i=rows.findIndex(x=>x.id===w.id);if(i<0)return;
+   rows[i]={...rows[i],name:name.trim(),place:place.trim(),role:role.trim(),phone:phone.trim(),aadhaarLast4:last4.trim(),updated:Date.now()};
+   if(!write(WORKERS_KEY,rows)){alert("Could not update worker record.");return}renderWorkers();
+  });
   const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete record";del.addEventListener("click",()=>{if(!confirm("Delete this worker record from this browser?"))return;write(WORKERS_KEY,read(WORKERS_KEY).filter(x=>x.id!==w.id));renderWorkers()});
-  el.append(h,meta,p,del);return el;
+  actions.append(edit,del);el.append(h,meta,p,actions);return el;
  });
 }
 $("worker-photo").addEventListener("change",()=>{$("worker-photo-name").textContent=$("worker-photo").files[0]?.name||"Photo is not uploaded or saved."});
@@ -87,8 +99,22 @@ function renderVendorGroups(){
   const b=document.createElement("b");b.textContent=v.vendor+" · "+(v.group||"Unassigned group");
   const time=document.createElement("time");time.textContent="Arrival date: "+v.arrivalDate;
   const p=document.createElement("p");p.textContent=[v.contact?"Contact: "+v.contact:"",v.phone?"Phone: "+v.phone:"",v.service?"Service: "+v.service:"","Workers ("+v.workers.length+"): "+v.workers.join(", ")].filter(Boolean).join(" · ");
-  const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete group";del.addEventListener("click",()=>{if(!confirm("Delete this vendor group record from this browser?"))return;write(VENDOR_GROUPS_KEY,read(VENDOR_GROUPS_KEY).filter(x=>x.id!==v.id));renderVendorGroups()});
-  el.append(b,time,p,del);return el;
+  const actions=document.createElement("div");actions.className="actions";
+  const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit vendor group";edit.addEventListener("click",()=>{
+   const vendor=prompt("Vendor name:",v.vendor);if(vendor===null)return;
+   const contact=prompt("Contact person:",v.contact||"");if(contact===null)return;
+   const phone=prompt("Phone:",v.phone||"");if(phone===null)return;
+   const service=prompt("Service/work supplied:",v.service||"");if(service===null)return;
+   const group=prompt("Group name:",v.group||"");if(group===null)return;
+   const arrivalDate=prompt("Arrival date (YYYY-MM-DD):",v.arrivalDate);if(arrivalDate===null)return;
+   const workerText=prompt("Worker names (separate with commas):",v.workers.join(", "));if(workerText===null)return;
+   if(!vendor.trim()||!arrivalDate.trim()||!workerText.trim()){alert("Vendor, arrival date and at least one worker are required.");return}
+   const rows=read(VENDOR_GROUPS_KEY),i=rows.findIndex(x=>x.id===v.id);if(i<0)return;
+   rows[i]={...rows[i],vendor:vendor.trim(),contact:contact.trim(),phone:phone.trim(),service:service.trim(),group:group.trim(),arrivalDate:arrivalDate.trim(),workers:workerText.split(",").map(x=>x.trim()).filter(Boolean),updated:Date.now()};
+   if(!write(VENDOR_GROUPS_KEY,rows)){alert("Could not update vendor group.");return}renderVendorGroups();renderVendorLedger();renderVendorBills();
+  });
+  const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete group";del.addEventListener("click",()=>{if(!confirm("Delete this vendor group record from this browser?"))return;write(VENDOR_GROUPS_KEY,read(VENDOR_GROUPS_KEY).filter(x=>x.id!==v.id));renderVendorGroups();renderVendorLedger();renderVendorBills()});
+  actions.append(edit,del);el.append(b,time,p,actions);return el;
  });
 }
 $("vendor-search").addEventListener("input",renderVendorGroups);
@@ -110,7 +136,7 @@ function renderVendorLedger(){
  const entries=read(VENDOR_LEDGER_KEY),balances=vendors.map(v=>{const e=entries.filter(x=>x.vendor===v),b=e.filter(x=>x.type==="bill").reduce((s,x)=>s+x.amount,0),p=e.filter(x=>x.type==="payment").reduce((s,x)=>s+x.amount,0);return {vendor:v,bills:b,paid:p,due:b-p}});
  renderList("vendor-ledger-balances",balances,"No vendor balances.",x=>{const el=document.createElement("article");el.className="entry-card";const b=document.createElement("b");b.textContent=x.vendor;const p=document.createElement("p");p.textContent="Bills ₹"+x.bills.toFixed(2)+" · Paid ₹"+x.paid.toFixed(2)+" · Due ₹"+x.due.toFixed(2);el.append(b,p);return el});
  const q=$("vendor-ledger-search").value.toLowerCase(),filtered=entries.filter(x=>(x.vendor+" "+x.note+" "+x.date).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
- renderList("vendor-ledger-history",filtered,"No transactions.",x=>{const el=document.createElement("article");el.className="entry-card";const b=document.createElement("b");b.textContent=x.vendor+" · "+(x.type==="bill"?"Bill received":"Payment made");const t=document.createElement("time");t.textContent=x.date;const p=document.createElement("p");p.textContent="₹"+x.amount.toFixed(2)+(x.note?" · "+x.note:"");el.append(b,t,p);return el});
+ renderList("vendor-ledger-history",filtered,"No transactions.",x=>{const el=document.createElement("article");el.className="entry-card";const b=document.createElement("b");b.textContent=x.vendor+" · "+(x.type==="bill"?"Bill received":"Payment made");const t=document.createElement("time");t.textContent=x.date;const p=document.createElement("p");p.textContent="₹"+x.amount.toFixed(2)+(x.note?" · "+x.note:"");const actions=document.createElement("div");actions.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit entry";edit.addEventListener("click",()=>{const date=prompt("Date (YYYY-MM-DD):",x.date);if(date===null)return;const amount=Number(prompt("Amount (₹):",String(x.amount)));if(!Number.isFinite(amount)||amount<=0){alert("Enter a valid amount.");return}const note=prompt("Description / invoice reference:",x.note||"");if(note===null)return;const rows=read(VENDOR_LEDGER_KEY),i=rows.findIndex(y=>y.id===x.id);if(i<0)return;rows[i]={...rows[i],date,amount,note,updated:Date.now()};if(!write(VENDOR_LEDGER_KEY,rows)){alert("Could not update entry.");return}renderVendorLedger()});const del=document.createElement("button");del.className="transaction-delete";del.textContent="Delete";del.addEventListener("click",()=>{if(!confirm("Delete this vendor ledger entry?"))return;write(VENDOR_LEDGER_KEY,read(VENDOR_LEDGER_KEY).filter(y=>y.id!==x.id));renderVendorLedger()});actions.append(edit,del);el.append(b,t,p,actions);return el});
 }
 $("vendor-ledger-search").addEventListener("input",renderVendorLedger);
 $("save-vendor-ledger").addEventListener("click",()=>{const vendor=$("vendor-ledger-select").value,date=$("vendor-ledger-date").value,amount=Number($("vendor-ledger-amount").value);if(!vendor||!date||!Number.isFinite(amount)||amount<=0){$("vendor-ledger-status").textContent="Select a vendor and enter a valid date and amount.";return}const rows=read(VENDOR_LEDGER_KEY);rows.push({id:"vled-"+Date.now(),vendor,date,amount,type:$("vendor-ledger-type").value,note:$("vendor-ledger-note").value.trim()});if(!write(VENDOR_LEDGER_KEY,rows)){$("vendor-ledger-status").textContent="Could not save entry.";return}$("vendor-ledger-amount").value="";$("vendor-ledger-note").value="";$("vendor-ledger-status").textContent="Saved on this device.";renderVendorLedger()});
@@ -124,7 +150,7 @@ function renderVendorBills(){
  const bills=read(VENDOR_BILLS_KEY),q=$("vendor-bill-search").value.toLowerCase(),shown=bills.filter(b=>(b.vendor+" "+b.invoiceNo+" "+b.note).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
  const total=bills.reduce((s,b)=>s+b.amount,0),paid=bills.reduce((s,b)=>s+b.paid,0);
  $("vendor-bill-summary").textContent="Invoices: "+bills.length+" · Billed ₹"+total.toFixed(2)+" · Paid ₹"+paid.toFixed(2)+" · Due ₹"+(total-paid).toFixed(2);
- renderList("vendor-bills-list",shown,"No invoices recorded.",b=>{const el=document.createElement("article");el.className="entry-card";const title=document.createElement("b");title.textContent=b.vendor+" · "+(b.invoiceNo||"No invoice number");const time=document.createElement("time");time.textContent=b.date+" · "+b.status.toUpperCase();const p=document.createElement("p");p.textContent="Bill ₹"+b.amount.toFixed(2)+" · Paid ₹"+b.paid.toFixed(2)+" · Due ₹"+(b.amount-b.paid).toFixed(2)+(b.note?" · "+b.note:"")+(b.fileName?" · File: "+b.fileName:"");const del=document.createElement("button");del.type="button";del.className="transaction-delete";del.textContent="Delete invoice";del.addEventListener("click",()=>{if(!confirm("Delete this invoice record?"))return;write(VENDOR_BILLS_KEY,read(VENDOR_BILLS_KEY).filter(x=>x.id!==b.id));renderVendorBills()});el.append(title,time,p,del);return el});
+ renderList("vendor-bills-list",shown,"No invoices recorded.",b=>{const el=document.createElement("article");el.className="entry-card";const title=document.createElement("b");title.textContent=b.vendor+" · "+(b.invoiceNo||"No invoice number");const time=document.createElement("time");time.textContent=b.date+" · "+b.status.toUpperCase();const p=document.createElement("p");p.textContent="Bill ₹"+b.amount.toFixed(2)+" · Paid ₹"+b.paid.toFixed(2)+" · Due ₹"+(b.amount-b.paid).toFixed(2)+(b.note?" · "+b.note:"")+(b.fileName?" · File: "+b.fileName:"");const actions=document.createElement("div");actions.className="actions";const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="Edit invoice";edit.addEventListener("click",()=>{const invoiceNo=prompt("Invoice number:",b.invoiceNo||"");if(invoiceNo===null)return;const date=prompt("Invoice date (YYYY-MM-DD):",b.date);if(date===null)return;const amount=Number(prompt("Bill amount (₹):",String(b.amount)));if(!Number.isFinite(amount)||amount<=0){alert("Enter a valid bill amount.");return}const paid=Number(prompt("Amount paid (₹):",String(b.paid)));if(!Number.isFinite(paid)||paid<0||paid>amount){alert("Paid amount must be between zero and bill amount.");return}const note=prompt("Description / notes:",b.note||"");if(note===null)return;const rows=read(VENDOR_BILLS_KEY),i=rows.findIndex(x=>x.id===b.id);if(i<0)return;rows[i]={...rows[i],invoiceNo,date,amount,paid,status:paid===0?"unpaid":paid===amount?"paid":"partial",note,updated:Date.now()};if(!write(VENDOR_BILLS_KEY,rows)){alert("Could not update invoice.");return}renderVendorBills()});const del=document.createElement("button");del.type="button";del.className="transaction-delete";del.textContent="Delete invoice";del.addEventListener("click",()=>{if(!confirm("Delete this invoice record?"))return;write(VENDOR_BILLS_KEY,read(VENDOR_BILLS_KEY).filter(x=>x.id!==b.id));renderVendorBills()});actions.append(edit,del);el.append(title,time,p,actions);return el});
 }
 $("vendor-bill-search").addEventListener("input",renderVendorBills);
 $("vendor-bill-file").addEventListener("change",()=>$("vendor-bill-file-name").textContent=$("vendor-bill-file").files[0]?.name||"File name only; no document is uploaded.");
