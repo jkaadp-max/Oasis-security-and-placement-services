@@ -4,7 +4,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("today").textContent=new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",data:"Office Data Center",assistant:"Oasis AI Search"};
+const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",data:"Office Data Center",assistant:"Oasis AI Search",scan:"Scan & Upload"};
 function go(id){document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===id));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==id));$("page-title").textContent=titles[id]||"OASIS AI";if(id==="dashboard")metrics()}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
@@ -527,12 +527,26 @@ $("scan-copy")?.addEventListener("click",async()=>{
  try{await navigator.clipboard.writeText(text);$("scan-save-status").textContent="Extracted text copied."}
  catch{$("scan-text").focus();$("scan-text").select();$("scan-save-status").textContent="Select the text above and copy it manually."}
 });
-$("scan-save")?.addEventListener("click",()=>{
+function saveScanPhoto(id,file){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB||!file){resolve(false);return}
+  const request=indexedDB.open("OasisScanStorage",1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("photos"))request.result.createObjectStore("photos",{keyPath:"id"})};
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{const db=request.result;const tx=db.transaction("photos","readwrite");tx.objectStore("photos").put({id,name:file.name,type:file.type,blob:file,created:Date.now()});tx.oncomplete=()=>{db.close();resolve(true)};tx.onerror=()=>{db.close();reject(tx.error)}};
+ });
+}
+$("scan-save")?.addEventListener("click",async()=>{
  const text=$("scan-text").value.trim(),title=$("scan-title").value.trim();
  if(!text){$("scan-save-status").textContent="Review and enter the extracted text first.";return}
- const rows=read(KEYS.docs);rows.push({id:"scan-"+Date.now(),title:title||"Scanned document",category:$("scan-category").value,note:text,fileName:selectedScanFile?.name||"",source:"Photo OCR · reviewed by user",created:Date.now()});
- if(!write(KEYS.docs,rows)){$("scan-save-status").textContent="Could not save. Browser storage may be full.";return}
- $("scan-save-status").textContent="Reviewed text saved in Office Data Center document index on this device. The original image is not uploaded.";
- $("scan-save").disabled=true;renderScanHistory();metrics();
+ $("scan-save").disabled=true;$("scan-save-status").textContent="Saving the reviewed scan on this device…";
+ const id="scan-"+Date.now();
+ try{
+  const photoSaved=await saveScanPhoto(id,selectedScanFile);
+  const rows=read(KEYS.docs);rows.push({id,title:title||"Scanned document",category:$("scan-category").value,note:text,fileName:selectedScanFile?.name||"",photoStored:photoSaved,source:"Photo OCR · reviewed by user",created:Date.now()});
+  if(!write(KEYS.docs,rows))throw new Error("storage");
+  $("scan-save-status").textContent=photoSaved?"Reviewed text and original photo saved on this device in the Office Data Center index.":"Reviewed text saved on this device. Photo storage was unavailable.";
+  renderScanHistory();metrics();
+ }catch{$("scan-save-status").textContent="Could not save. Check available device storage and try again.";$("scan-save").disabled=false}
 });
 renderScanHistory();
