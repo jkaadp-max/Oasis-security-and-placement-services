@@ -443,3 +443,46 @@ $("master-chat-send")?.addEventListener("click",()=>{
 });
 $("master-chat-message")?.addEventListener("keydown",e=>{if(e.key==="Enter")$("master-chat-send").click()});
 renderMasterChat();
+
+
+/* No-API ChatGPT handoff: shares only the text the user explicitly types here. */
+function buildChatGPTPrompt(){
+ const request=$("chatgpt-request").value.trim();
+ if(!request){$("chatgpt-share-status").textContent="Type a question or describe the entry you want help preparing.";return ""}
+ return [
+  "I am using the Oasis Office Management app for Oasis Security and Placement Services.",
+  "Help me prepare the information or steps for this request. Do not assume you can access my Oasis app or database.",
+  "If preparing a record, return a clearly labelled, copy-ready draft and identify any missing fields. Do not invent names, dates, amounts or payment details.",
+  "I will review the result and enter it into Oasis myself.",
+  "",
+  "My request:",
+  request
+ ].join("\\n");
+}
+async function copyChatGPTPrompt(){
+ const prompt=buildChatGPTPrompt();if(!prompt)return;
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(prompt)}
+  else{
+   const helper=document.createElement("textarea");helper.value=prompt;helper.style.position="fixed";helper.style.opacity="0";document.body.append(helper);helper.select();
+   const copied=document.execCommand("copy");helper.remove();if(!copied)throw new Error("Clipboard unavailable");
+  }
+  $("chatgpt-share-status").textContent="Prompt copied. Open ChatGPT and paste it into a chat.";
+ }catch{$("chatgpt-share-status").textContent="Copy was blocked by the browser. Select and copy the text manually."}
+}
+$("chatgpt-copy")?.addEventListener("click",copyChatGPTPrompt);
+$("chatgpt-share")?.addEventListener("click",async()=>{
+ const prompt=buildChatGPTPrompt();if(!prompt)return;
+ try{
+  if(navigator.share){
+   await navigator.share({title:"Oasis request for ChatGPT",text:prompt});
+   $("chatgpt-share-status").textContent="Share sheet opened. Choose ChatGPT to send your request.";
+  }else{
+   await copyChatGPTPrompt();
+   window.open("https://chatgpt.com/","_blank","noopener");
+  }
+ }catch(error){
+  if(error&&error.name==="AbortError"){$("chatgpt-share-status").textContent="Sharing cancelled. Your request remains here."}
+  else{$("chatgpt-share-status").textContent="Sharing is unavailable. Use Copy prompt, then paste it into ChatGPT."}
+ }
+});
