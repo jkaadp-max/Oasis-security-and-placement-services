@@ -154,11 +154,11 @@ const vendorSignatureCtx=vendorSignatureCanvas?.getContext("2d");
 let vendorSignatureHasInk=false,vendorSignatureDrawing=false;
 if(vendorSignatureCtx){
  vendorSignatureCtx.lineWidth=3;vendorSignatureCtx.lineCap="round";vendorSignatureCtx.lineJoin="round";vendorSignatureCtx.strokeStyle="#172033";
- vendorSignatureCanvas.addEventListener("pointerdown",e=>{vendorSignatureDrawing=true;vendorSignatureCanvas.setPointerCapture(e.pointerId);const r=vendorSignatureCanvas.getBoundingClientRect();vendorSignatureCtx.beginPath();vendorSignatureCtx.moveTo((e.clientX-r.left)*vendorSignatureCanvas.width/r.width,(e.clientY-r.top)*vendorSignatureCanvas.height/r.height)});
+ vendorSignatureCanvas.addEventListener("pointerdown",e=>{vendorBiometricResult=null;$("save-vendor-ledger").disabled=true;$("vendor-biometric-status").textContent="Signature changed. Complete biometric verification again.";vendorSignatureDrawing=true;vendorSignatureCanvas.setPointerCapture(e.pointerId);const r=vendorSignatureCanvas.getBoundingClientRect();vendorSignatureCtx.beginPath();vendorSignatureCtx.moveTo((e.clientX-r.left)*vendorSignatureCanvas.width/r.width,(e.clientY-r.top)*vendorSignatureCanvas.height/r.height)});
  vendorSignatureCanvas.addEventListener("pointermove",e=>{if(!vendorSignatureDrawing)return;const r=vendorSignatureCanvas.getBoundingClientRect();vendorSignatureCtx.lineTo((e.clientX-r.left)*vendorSignatureCanvas.width/r.width,(e.clientY-r.top)*vendorSignatureCanvas.height/r.height);vendorSignatureCtx.stroke();vendorSignatureHasInk=true});
  const stopVendorSignature=()=>{vendorSignatureDrawing=false;if(vendorSignatureHasInk){$("vendor-biometric-verify").disabled=false;$("vendor-biometric-status").textContent="Signature captured. Complete device biometric verification next."}};vendorSignatureCanvas.addEventListener("pointerup",stopVendorSignature);vendorSignatureCanvas.addEventListener("pointercancel",stopVendorSignature);vendorSignatureCanvas.addEventListener("lostpointercapture",stopVendorSignature);
 }
-$("vendor-signature-clear")?.addEventListener("click",()=>{if(vendorSignatureCtx)vendorSignatureCtx.clearRect(0,0,vendorSignatureCanvas.width,vendorSignatureCanvas.height);vendorSignatureHasInk=false});
+$("vendor-signature-clear")?.addEventListener("click",()=>{if(vendorSignatureCtx)vendorSignatureCtx.clearRect(0,0,vendorSignatureCanvas.width,vendorSignatureCanvas.height);vendorSignatureHasInk=false;vendorBiometricResult=null;$("vendor-biometric-verify").disabled=true;$("save-vendor-ledger").disabled=true;$("vendor-biometric-status").textContent="Signature cleared. Ask the vendor to sign again."});
 let vendorBiometricResult=null;
 $("vendor-biometric-verify")?.addEventListener("click",async()=>{
  const plugin=window.OasisNativeBiometric;
