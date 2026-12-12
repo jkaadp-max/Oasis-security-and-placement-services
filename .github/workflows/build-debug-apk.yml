@@ -40,7 +40,7 @@ jobs:
       - name: Prepare web assets
         run: |
           mkdir -p www
-          cp index.html styles.css app.js www/
+          cp index.html styles.css app.js cloud-sync.js www/
           npx esbuild biometric-bridge.js --bundle --format=iife --outfile=www/biometric-bridge.js
 
       - name: Generate Android project
