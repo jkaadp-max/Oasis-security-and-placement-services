@@ -148,6 +148,63 @@ $("save-vendor-group").addEventListener("click",()=>{
 renderVendorGroups();
 
 
+
+/* Vendor registration: consent + signature + device biometric result.
+   Android never exposes raw fingerprint data to this app. */
+const VENDOR_REG_KEY="oasis_vendor_verification_register_v1";
+const vendorRegCanvas=$("vendor-reg-signature"),vendorRegCtx=vendorRegCanvas?.getContext("2d");
+let vendorRegHasInk=false,vendorRegDrawing=false,vendorRegVerified=null;
+if(vendorRegCtx){
+ vendorRegCtx.lineWidth=3;vendorRegCtx.lineCap="round";vendorRegCtx.lineJoin="round";vendorRegCtx.strokeStyle="#172033";
+ vendorRegCanvas.addEventListener("pointerdown",e=>{vendorRegVerified=null;$("vendor-reg-save").disabled=true;$("vendor-reg-status").textContent="Signature changed. Verify the device biometric again.";vendorRegDrawing=true;vendorRegCanvas.setPointerCapture(e.pointerId);const r=vendorRegCanvas.getBoundingClientRect();vendorRegCtx.beginPath();vendorRegCtx.moveTo((e.clientX-r.left)*vendorRegCanvas.width/r.width,(e.clientY-r.top)*vendorRegCanvas.height/r.height)});
+ vendorRegCanvas.addEventListener("pointermove",e=>{if(!vendorRegDrawing)return;const r=vendorRegCanvas.getBoundingClientRect();vendorRegCtx.lineTo((e.clientX-r.left)*vendorRegCanvas.width/r.width,(e.clientY-r.top)*vendorRegCanvas.height/r.height);vendorRegCtx.stroke();vendorRegHasInk=true});
+ const stop=()=>{vendorRegDrawing=false;if(vendorRegHasInk)$("vendor-reg-verify").disabled=false};
+ vendorRegCanvas.addEventListener("pointerup",stop);vendorRegCanvas.addEventListener("pointercancel",stop);vendorRegCanvas.addEventListener("lostpointercapture",stop);
+}
+function resetVendorRegistrationSignature(){if(vendorRegCtx)vendorRegCtx.clearRect(0,0,vendorRegCanvas.width,vendorRegCanvas.height);vendorRegHasInk=false;vendorRegVerified=null;$("vendor-reg-verify").disabled=true;$("vendor-reg-save").disabled=true}
+$("vendor-reg-clear")?.addEventListener("click",()=>{resetVendorRegistrationSignature();$("vendor-reg-status").textContent="Signature cleared. Capture a new signature and verify again."});
+$("vendor-reg-verify")?.addEventListener("click",async()=>{
+ if(!$("vendor-reg-consent").checked){$("vendor-reg-status").textContent="Confirm the vendor's consent first.";return}
+ if(!$("vendor-reg-name").value.trim()||!vendorRegHasInk){$("vendor-reg-status").textContent="Enter the vendor name and capture their signature first.";return}
+ const plugin=window.OasisNativeBiometric,isNative=!!window.Capacitor?.isNativePlatform?.();
+ if(!isNative){$("vendor-reg-status").textContent="Install the latest Android APK to use device biometric verification. Browser preview cannot verify biometrics.";return}
+ if(!plugin||typeof plugin.isAvailable!=="function"||typeof plugin.verifyIdentity!=="function"){$("vendor-reg-status").textContent="Android biometric plugin is unavailable. Rebuild and install the latest APK.";return}
+ $("vendor-reg-verify").disabled=true;$("vendor-reg-status").textContent="Checking Android biometric enrollment…";
+ try{
+  const available=await plugin.isAvailable({useFallback:false}),code=Number(available?.errorCode??-1);
+  if(!available?.isAvailable){
+   const reason=code===1?"Biometric hardware is unavailable.":code===3?"No fingerprint or face is enrolled for apps on this device.":code===14?"Set a secure screen lock in Android Settings first.":"Device biometric verification is unavailable.";
+   $("vendor-reg-status").textContent=reason+" No biometric data was collected or saved.";return
+  }
+  await plugin.verifyIdentity({reason:"Confirm the person operating this device",title:"OASIS device verification",subtitle:"This checks the enrolled device user, not the vendor's identity."});
+  vendorRegVerified={verifiedAt:Date.now(),biometryType:available.biometryType||"device biometric",method:"Android native biometric prompt"};
+  $("vendor-reg-status").textContent="Device biometric check passed. This verifies the device user only; it does not identify the vendor.";
+  $("vendor-reg-save").disabled=false;
+ }catch(error){vendorRegVerified=null;$("vendor-reg-save").disabled=true;$("vendor-reg-status").textContent="Verification failed: "+String(error?.message||error?.code||"Unknown error").slice(0,160)+". Nothing was verified."}
+ finally{$("vendor-reg-verify").disabled=false}
+});
+function renderVendorRegistrations(){
+ const q=($("vendor-reg-search")?.value||"").toLowerCase();
+ const rows=read(VENDOR_REG_KEY).filter(x=>x.vendor.toLowerCase().includes(q)).sort((a,b)=>b.registeredAt-a.registeredAt);
+ renderList("vendor-reg-list",rows,"No matching vendor registration records.",x=>{
+  const el=document.createElement("article");el.className="entry-card";
+  const b=document.createElement("b");b.textContent=x.vendor;
+  const t=document.createElement("time");t.textContent="Registered "+new Date(x.registeredAt).toLocaleString("en-IN");
+  const p=document.createElement("p");p.textContent="Consent recorded · Signature saved · Device check: "+(x.biometryType||"verified")+" · "+new Date(x.verifiedAt).toLocaleString("en-IN")+". Fingerprint template not stored.";
+  const del=document.createElement("button");del.type="button";del.className="transaction-delete";del.textContent="Delete registration";del.addEventListener("click",()=>{if(!confirm("Delete this vendor registration from this device?"))return;write(VENDOR_REG_KEY,read(VENDOR_REG_KEY).filter(y=>y.id!==x.id));renderVendorRegistrations()});
+  el.append(b,t,p,del);return el
+ });
+}
+$("vendor-reg-search")?.addEventListener("input",renderVendorRegistrations);
+$("vendor-reg-save")?.addEventListener("click",()=>{
+ const vendor=$("vendor-reg-name").value.trim();
+ if(!vendor||!$("vendor-reg-consent").checked||!vendorRegHasInk||!vendorRegVerified){$("vendor-reg-status").textContent="Vendor name, consent, signature and successful device verification are all required.";return}
+ const rows=read(VENDOR_REG_KEY);rows.push({id:"vendor-reg-"+Date.now(),vendor,consentRecorded:true,signatureData:vendorRegCanvas.toDataURL("image/png"),registeredAt:Date.now(),verifiedAt:vendorRegVerified.verifiedAt,biometryType:vendorRegVerified.biometryType,verificationMethod:vendorRegVerified.method});
+ if(!write(VENDOR_REG_KEY,rows)){$("vendor-reg-status").textContent="Could not save. Device storage may be full.";return}
+ $("vendor-reg-name").value="";$("vendor-reg-consent").checked=false;resetVendorRegistrationSignature();vendorRegVerified=null;$("vendor-reg-status").textContent="Vendor consent, signature and device verification record saved on this device. No fingerprint data was stored.";renderVendorRegistrations()
+});
+renderVendorRegistrations();
+
 const VENDOR_LEDGER_KEY="oasis_vendor_ledger_v1";
 const vendorSignatureCanvas=$("vendor-signature-pad");
 const vendorSignatureCtx=vendorSignatureCanvas?.getContext("2d");
