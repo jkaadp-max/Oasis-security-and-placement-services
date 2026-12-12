@@ -46,23 +46,25 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Declare Android microphone permissions
+      - name: Declare Android permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
           marker = "    <application"
-          permissions = (
-              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
-              '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n'
-              '    <uses-permission android:name="android.permission.USE_BIOMETRIC" />\n'
-          )
-          if "android.permission.RECORD_AUDIO" not in text:
-              if marker not in text:
-                  raise SystemExit("Android manifest application tag not found")
-              text = text.replace(marker, permissions + marker, 1)
-              manifest.write_text(text)
+          permissions = [
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.USE_BIOMETRIC",
+          ]
+          if marker not in text:
+              raise SystemExit("Android manifest application tag not found")
+          for permission in permissions:
+              declaration = f'    <uses-permission android:name="{permission}" />\\n'
+              if f'android:name="{permission}"' not in text:
+                  text = text.replace(marker, declaration + marker, 1)
+          manifest.write_text(text)
           PY
 
       - name: Sync web app into Android project
