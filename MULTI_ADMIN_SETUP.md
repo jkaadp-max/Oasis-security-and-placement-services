@@ -17,3 +17,18 @@ This repository currently contains a localStorage prototype. The SQL in `supabas
 
 ## Before production
 Test sign-in, invite/revoke, row-level security, simultaneous edits, backup/restore, audit retention and deletion behavior. Use test records only until these checks pass.
+
+## Enable cloud backup in the app
+
+1. Run `supabase/migrations/20261212_add_cloud_app_state.sql` in the same Supabase project's SQL Editor. This creates the shared app-state table with admin-only row-level security.
+2. In Supabase Project Settings → API, copy the Project URL and the **public anon/publishable key**. Never use or share the service-role/secret key.
+3. In OASIS → Master Control → Cloud Backup & Restore, enter the Project URL and public key, save them, then sign in with an invited administrator account.
+4. On the first sign-in, if the cloud table is empty, OASIS seeds it from the local device. If cloud records already exist, they are restored to this device. Later saves are queued for cloud backup.
+5. Sign in on each of the other two administrator devices using their own invited accounts. Test with dummy records first.
+
+### Current limits
+
+- This first sync version backs up the listed text/JSON record collections. It does not yet upload original scan photos, invoice attachments or other IndexedDB/file blobs to Supabase Storage.
+- If records already exist in the cloud, cloud values take precedence for each matching collection on sign-in. Avoid editing the same collection offline on multiple devices before syncing.
+- This is an initial integration and must be tested with dummy data, including sign-in, RLS, restore and multi-device edits, before entering real company records. Keep a separate export/backup until then.
+- The Supabase project URL and public anon/publishable key are client configuration, not passwords. Never put a service-role key in the APK or repository.
