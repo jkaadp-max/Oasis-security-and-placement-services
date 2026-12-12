@@ -162,17 +162,29 @@ $("vendor-signature-clear")?.addEventListener("click",()=>{if(vendorSignatureCtx
 let vendorBiometricResult=null;
 $("vendor-biometric-verify")?.addEventListener("click",async()=>{
  const plugin=window.OasisNativeBiometric;
+ const isNative=!!window.Capacitor?.isNativePlatform?.();
  if(!vendorSignatureHasInk){$("vendor-biometric-status").textContent="Capture the vendor signature first.";return}
- if(!window.Capacitor?.isNativePlatform?.()||!plugin){$("vendor-biometric-status").textContent="Native biometric verification is available only in the rebuilt Android app, not in a normal browser preview.";return}
- $("vendor-biometric-verify").disabled=true;$("vendor-biometric-status").textContent="Checking device biometric availability…";
+ if(!isNative){$("vendor-biometric-status").textContent="This is running in a browser preview. Install the newly built Android APK to test device biometrics.";return}
+ if(!plugin||typeof plugin.isAvailable!=="function"||typeof plugin.verifyIdentity!=="function"){$("vendor-biometric-status").textContent="The Android biometric plugin did not load. Rebuild and reinstall the latest APK; diagnostic: native app detected, plugin bridge missing.";return}
+ $("vendor-biometric-verify").disabled=true;$("vendor-biometric-status").textContent="Checking Android biometric hardware and enrollment…";
  try{
-  const available=await plugin.isAvailable();
-  if(!available?.isAvailable){vendorBiometricResult=null;$("vendor-biometric-status").textContent="Biometric authentication is unavailable or not enrolled on this device. No verification was recorded.";return}
+  const available=await plugin.isAvailable({useFallback:false});
+  const code=Number(available?.errorCode??-1);
+  const detail="Device secure lock: "+(available?.deviceIsSecure?"yes":"no")+" · biometric type: "+(available?.biometryType||"not reported")+" · strength: "+(available?.authenticationStrength||"not reported")+" · strong biometric: "+(available?.strongBiometryIsAvailable?"available":"not available")+" · error code: "+(code<0?"none":code);
+  if(!available?.isAvailable){
+   vendorBiometricResult=null;$("save-vendor-ledger").disabled=true;
+   const reason=code===1?"Android reports biometric hardware unavailable.":code===3?"No fingerprint/face biometric is enrolled for apps on this device.":code===14?"Set a secure screen lock (PIN, pattern or password) in Android Settings first.":!available?.deviceIsSecure?"A secure Android screen lock is not configured.":"Android reports that biometric authentication is not available.";
+   $("vendor-biometric-status").textContent=reason+" "+detail+" No verification was recorded.";return
+  }
   await plugin.verifyIdentity({reason:"Confirm the person operating this device",title:"OASIS device verification",subtitle:"This verifies an enrolled device biometric, not the vendor's identity."});
   vendorBiometricResult={verifiedAt:Date.now(),biometryType:available.biometryType||"device biometric",method:"Android native biometric prompt"};
-  $("vendor-biometric-status").textContent="Device biometric check passed. This confirms a biometric enrolled on this device only; it is not proof that the vendor owns it.";
+  $("vendor-biometric-status").textContent="Device biometric check passed. "+detail+". This checks the device user only, not the vendor's identity.";
   $("save-vendor-ledger").disabled=false;
- }catch(error){vendorBiometricResult=null;$("save-vendor-ledger").disabled=true;$("vendor-biometric-status").textContent="Biometric check cancelled or failed. Nothing was verified; try again if appropriate."}
+ }catch(error){
+  vendorBiometricResult=null;$("save-vendor-ledger").disabled=true;
+  const message=String(error?.message||error?.code||"Unknown native error").slice(0,180);
+  $("vendor-biometric-status").textContent="Android biometric prompt failed: "+message+". Nothing was verified. Check that a fingerprint is enrolled and the device has a secure screen lock.";
+ }
  finally{$("vendor-biometric-verify").disabled=false}
 });
 
