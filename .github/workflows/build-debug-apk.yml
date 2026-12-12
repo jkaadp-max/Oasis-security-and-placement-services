@@ -11,7 +11,8 @@ on:
       - 'index.html'
       - 'styles.css'
       - 'app.js'
-      - 'biometric-bridge.js'\n      - 'cloud-sync.js'
+      - 'biometric-bridge.js'
+      - 'cloud-sync.js'
 
 permissions:
   contents: read
