@@ -1,0 +1,101 @@
+/* OASIS cloud backup/restore. Uses only the Supabase public anon/publishable key.
+   Never place a service-role key in this app. */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const DATA_KEYS=[
+  "oasis_daybook_v2","oasis_clients_v1","oasis_docs_v1","oasis_posts_v1",
+  "oasis_workers_v1","oasis_vendor_groups_v1","oasis_vendor_verification_register_v1",
+  "oasis_vendor_ledger_v1","oasis_vendor_bills_v1","oasis_money_ledger_v1",
+  "oasis_master_chat_v1","oasis_scans_v1"
+ ];
+ const CFG="oasis_cloud_public_config_v1";
+ let client=null, syncing=false, queued=new Set(), flushTimer=null;
+ const status=(s)=>{const e=$("cloud-status");if(e)e.textContent=s};
+ const readConfig=()=>{try{return JSON.parse(localStorage.getItem(CFG)||"{}")}catch{return {}}};
+ const config=readConfig();
+ if($("cloud-project-url"))$("cloud-project-url").value=config.url||"";
+ if($("cloud-anon-key"))$("cloud-anon-key").value=config.key||"";
+ function makeClient(){
+  if(!window.supabase?.createClient)throw Error("Supabase library did not load. Check internet access and reopen OASIS.");
+  const c=readConfig();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(c.url||"")||!(c.key||"").trim())throw Error("Enter your Supabase Project URL and public anon/publishable key.");
+  client=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  return client;
+ }
+ async function pushKey(key){
+  if(!client||syncing)return;
+  const raw=localStorage.getItem(key);
+  if(raw===null)return;
+  let value;try{value=JSON.parse(raw)}catch{return}
+  const {data:{user}}=await client.auth.getUser();
+  if(!user)throw Error("Please sign in again.");
+  const {error}=await client.from("oasis_app_state").upsert({storage_key:key,value,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"storage_key"});
+  if(error)throw error;
+ }
+ async function flush(){
+  if(!client||syncing)return;
+  const keys=[...queued];queued.clear();
+  try{for(const key of keys)await pushKey(key);status("Cloud backup up to date · "+new Date().toLocaleTimeString());}
+  catch(e){status("Cloud backup error: "+(e.message||"Check connection and database setup."));}
+ }
+ async function restoreOrSeed(){
+  syncing=true;
+  try{
+   const {data,error}=await client.from("oasis_app_state").select("storage_key,value");
+   if(error)throw error;
+   const cloud=new Map((data||[]).map(r=>[r.storage_key,r.value]));
+   const {data:{user}}=await client.auth.getUser();
+   for(const key of DATA_KEYS){
+    if(cloud.has(key))localStorage.setItem(key,JSON.stringify(cloud.get(key)));
+    else{
+     const raw=localStorage.getItem(key);
+     if(raw!==null){
+      let value;try{value=JSON.parse(raw)}catch{continue}
+      const {error:upsertError}=await client.from("oasis_app_state").upsert({storage_key:key,value,updated_by:user.id},{onConflict:"storage_key"});
+      if(upsertError)throw upsertError;
+     }
+    }
+   }
+   status("Backup connected. Cloud records restored on this device. Changes will sync when saved.");
+   document.dispatchEvent(new CustomEvent("oasis-cloud-restored"));
+  }finally{syncing=false}
+ }
+ $("cloud-save-config")?.addEventListener("click",()=>{
+  const url=$("cloud-project-url").value.trim(),key=$("cloud-anon-key").value.trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key){status("Enter a valid project URL and public key.");return}
+  localStorage.setItem(CFG,JSON.stringify({url,key}));
+  status("Public project settings saved on this device. Sign in to connect.");
+ });
+ $("cloud-sign-in")?.addEventListener("click",async()=>{
+  try{
+   const c=makeClient(),email=$("cloud-email").value.trim(),password=$("cloud-password").value;
+   if(!email||!password)throw Error("Enter your invited administrator email and password.");
+   status("Signing in…");
+   const {error}=await c.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   $("cloud-password").value="";
+   await restoreOrSeed();
+  }catch(e){status("Sign-in / restore failed: "+(e.message||"Please check the setup."));}
+ });
+ $("cloud-sign-out")?.addEventListener("click",async()=>{
+  if(!client)return;
+  const {error}=await client.auth.signOut();
+  status(error?"Sign-out failed: "+error.message:"Signed out. This device's local copy remains.");
+ });
+ // Keep the existing app working offline; every saved data collection is queued for cloud backup.
+ const originalSet=Storage.prototype.setItem;
+ Storage.prototype.setItem=function(key,value){
+  originalSet.call(this,key,value);
+  if(this===localStorage&&DATA_KEYS.includes(String(key))&&client&&!syncing){
+   queued.add(String(key));clearTimeout(flushTimer);flushTimer=setTimeout(flush,700);
+  }
+ };
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&client){flush();}});
+ window.addEventListener("focus",()=>{if(client)flush();});
+ // If this device already has a saved public config, initialize the SDK.
+ if(config.url&&config.key&&window.supabase?.createClient){
+  try{client=window.supabase.createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+   client.auth.getSession().then(async({data,error})=>{if(error)throw error;if(data.session)await restoreOrSeed();else status("Cloud settings loaded. Sign in with an invited administrator account.");}).catch(e=>status("Cloud connection: "+e.message));
+  }catch(e){status(e.message)}
+ }else status("Cloud backup not connected yet. Add Supabase project settings and sign in.");
+})();
