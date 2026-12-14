@@ -68,9 +68,17 @@
  });
  $("cloud-sign-in")?.addEventListener("click",async()=>{
   try{
+   // Save the visible settings again at sign-in time. This avoids a stale/empty
+   // saved config when the user pasted values but the Save button did not fire.
+   const url=$("cloud-project-url")?.value.trim()||"";
+   const key=$("cloud-anon-key")?.value.trim()||"";
+   if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key){
+    throw Error("Enter a valid Supabase Project URL and public anon/publishable key, then tap Save project settings.");
+   }
+   localStorage.setItem(CFG,JSON.stringify({url,key}));
    const c=makeClient(),email=$("cloud-email").value.trim(),password=$("cloud-password").value;
    if(!email||!password)throw Error("Enter your invited administrator email and password.");
-   status("Signing in…");
+   status("Settings saved. Signing in…");
    const {error}=await c.auth.signInWithPassword({email,password});
    if(error)throw error;
    $("cloud-password").value="";
