@@ -51,15 +51,15 @@
   });
   for(const photo of local){
    if(!photo?.id||!photo.blob)continue;
-   const path=user.id+"/"+String(photo.id).replace(/[^a-zA-Z0-9._-]/g,"_");
+   const path="shared/"+String(photo.id).replace(/[^a-zA-Z0-9._-]/g,"_");
    const {error}=await client.storage.from("oasis-office-files").upload(path,photo.blob,{upsert:true,contentType:photo.type||photo.blob.type||"application/octet-stream"});
    if(error)throw error;
   }
-  const {data:files,error:listError}=await client.storage.from("oasis-office-files").list(user.id,{limit:1000});
+  const {data:files,error:listError}=await client.storage.from("oasis-office-files").list("shared",{limit:1000});
   if(listError)throw listError;
   for(const file of files||[]){
    if(!file.name||file.name.startsWith("."))continue;
-   const {data:blob,error}=await client.storage.from("oasis-office-files").download(user.id+"/"+file.name);
+   const {data:blob,error}=await client.storage.from("oasis-office-files").download("shared/"+file.name);
    if(error)throw error;
    await new Promise((resolve,reject)=>{
     const tx=db.transaction("photos","readwrite");
