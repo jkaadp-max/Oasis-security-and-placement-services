@@ -6,7 +6,7 @@
   "oasis_daybook_v2","oasis_clients_v1","oasis_docs_v1","oasis_posts_v1",
   "oasis_workers_v1","oasis_vendor_groups_v1","oasis_vendor_verification_register_v1",
   "oasis_vendor_ledger_v1","oasis_vendor_bills_v1","oasis_money_ledger_v1",
-  "oasis_master_chat_v1","oasis_scans_v1","oasis_assistant_voice_prefs_v1"
+  "oasis_master_chat_v1","oasis_master_names_v1","oasis_money_opening_v1","oasis_scans_v1","oasis_assistant_voice_prefs_v1"
  ];
  const CFG="oasis_cloud_public_config_v1";
  let client=null, syncing=false, queued=new Set(), flushTimer=null;
@@ -32,10 +32,47 @@
   const {error}=await client.from("oasis_app_state").upsert({storage_key:key,value,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"storage_key"});
   if(error)throw error;
  }
+ async function openPhotoDb(){
+  return await new Promise((resolve,reject)=>{
+   if(!window.indexedDB){resolve(null);return}
+   const req=indexedDB.open("OasisScanStorage",1);
+   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("photos"))req.result.createObjectStore("photos",{keyPath:"id"})};
+   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });
+ }
+ async function syncScanPhotos(){
+  if(!client)return;
+  const {data:{user}}=await client.auth.getUser();
+  if(!user)throw Error("Please sign in again before syncing photos.");
+  const db=await openPhotoDb();if(!db)return;
+  const local=await new Promise((resolve,reject)=>{
+   const tx=db.transaction("photos","readonly"),req=tx.objectStore("photos").getAll();
+   req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+  });
+  for(const photo of local){
+   if(!photo?.id||!photo.blob)continue;
+   const path=user.id+"/"+String(photo.id).replace(/[^a-zA-Z0-9._-]/g,"_");
+   const {error}=await client.storage.from("oasis-office-files").upload(path,photo.blob,{upsert:true,contentType:photo.type||photo.blob.type||"application/octet-stream"});
+   if(error)throw error;
+  }
+  const {data:files,error:listError}=await client.storage.from("oasis-office-files").list(user.id,{limit:1000});
+  if(listError)throw listError;
+  for(const file of files||[]){
+   if(!file.name||file.name.startsWith("."))continue;
+   const {data:blob,error}=await client.storage.from("oasis-office-files").download(user.id+"/"+file.name);
+   if(error)throw error;
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction("photos","readwrite");
+    tx.objectStore("photos").put({id:file.name,name:file.name,type:blob.type||"application/octet-stream",blob,created:Date.now()});
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+   });
+  }
+  db.close();
+ }
  async function flush(){
   if(!client||syncing)return;
   const keys=[...queued];queued.clear();
-  try{for(const key of keys)await pushKey(key);status("Cloud backup up to date · "+new Date().toLocaleTimeString());}
+  try{for(const key of keys)await pushKey(key);await syncScanPhotos();status("Cloud backup up to date · "+new Date().toLocaleTimeString());}
   catch(e){status("Cloud backup error: "+(e.message||"Check connection and database setup."));}
  }
  async function restoreOrSeed(){
@@ -56,7 +93,8 @@
      }
     }
    }
-   status("Backup connected. Cloud records restored on this device. Changes will sync when saved.");
+   await syncScanPhotos();
+   status("Backup connected. Office records and scanned photos synced. Changes will sync when saved.");
    document.dispatchEvent(new CustomEvent("oasis-cloud-restored"));
   }finally{syncing=false}
  }
