@@ -18,7 +18,7 @@ create policy "OASIS admins read office files"
 on storage.objects for select to authenticated
 using (
   bucket_id = 'oasis-office-files'
-  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and (storage.foldername(name))[1] = 'shared'
   and public.oasis_is_admin()
 );
 
@@ -27,11 +27,11 @@ create policy "OASIS admins update office files"
 on storage.objects for update to authenticated
 using (
   bucket_id = 'oasis-office-files'
-  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and (storage.foldername(name))[1] = 'shared'
   and public.oasis_is_admin()
 )
 with check (
   bucket_id = 'oasis-office-files'
-  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and (storage.foldername(name))[1] = 'shared'
   and public.oasis_is_admin()
 );
