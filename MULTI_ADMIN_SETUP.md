@@ -21,14 +21,19 @@ Test sign-in, invite/revoke, row-level security, simultaneous edits, backup/rest
 ## Enable cloud backup in the app
 
 1. Run `supabase/migrations/20261212_add_cloud_app_state.sql` in the same Supabase project's SQL Editor. This creates the shared app-state table with admin-only row-level security.
-2. In Supabase Project Settings → API, copy the Project URL and the **public anon/publishable key**. Never use or share the service-role/secret key.
-3. In OASIS → Master Control → Cloud Backup & Restore, enter the Project URL and public key, save them, then sign in with an invited administrator account.
-4. On the first sign-in, if the cloud table is empty, OASIS seeds it from the local device. If cloud records already exist, they are restored to this device. Later saves are queued for cloud backup.
-5. Sign in on each of the other two administrator devices using their own invited accounts. Test with dummy records first.
+2. Run `supabase/migrations/20261218_add_office_file_storage.sql` in the same SQL Editor. This creates a private Storage bucket for office scan and worker photos, accessible only to authenticated OASIS admins.
+3. In Supabase Project Settings → API, copy the Project URL and the **public anon/publishable key**. Never use or share the service-role/secret key.
+4. In OASIS → Master Control → Cloud Backup & Restore, enter the Project URL and public key, save them, then sign in with an invited administrator account.
+5. On the first sign-in, if the cloud table is empty, OASIS seeds it from the local device. If cloud records already exist, they are restored to this device. Later saves are queued for cloud backup.
+6. Sign in on each of the other two administrator devices using their own invited accounts. Test with dummy records first.
 
-### Current limits
+### Current limits and coverage
 
-- This first sync version backs up the listed text/JSON record collections. It does not yet upload original scan photos, invoice attachments or other IndexedDB/file blobs to Supabase Storage.
-- If records already exist in the cloud, cloud values take precedence for each matching collection on sign-in. Avoid editing the same collection offline on multiple devices before syncing.
-- This is an initial integration and must be tested with dummy data, including sign-in, RLS, restore and multi-device edits, before entering real company records. Keep a separate export/backup until then.
-- The Supabase project URL and public anon/publishable key are client configuration, not passwords. Never put a service-role key in the APK or repository.
+- Cloud JSON sync covers Day Book, client/payment records, office documents and scan text metadata, posts, worker records, vendor groups, vendor verification/signature records, vendor ledger, vendor bills, cash/bank transactions, opening cash/bank balances, administrator display names, team-chat messages and assistant voice preferences.
+- Original scanned-document photos and newly saved worker photos are copied from the app's IndexedDB store to the private Supabase Storage bucket. Run the storage migration above before relying on photo backup.
+- Existing worker photos that were only selected by filename in an older app version were never saved as image files and cannot be recovered automatically.
+- Invoice attachment upload is not currently a separate feature in the app. Other file types stored outside the app's JSON collections or scan-photo store are not covered.
+- Team-chat messages are included in the JSON backup, but this is not a realtime chat service. Updates appear on another device after it signs in/restores or refreshes its cloud state.
+- Cloud values currently take precedence for a collection when that collection already exists in the cloud. Avoid simultaneous offline edits to the same collection. Use test records first and keep a separate export until restore and multi-device tests pass.
+- This is an initial integration. Test sign-in, row-level security, photo upload/restore, and multi-device edits before entering real company records. The app must be rebuilt and installed after code changes.
+- The Supabase project URL and public anon/publishable key are client configuration. Never put a service-role/secret key in the APK or repository.
