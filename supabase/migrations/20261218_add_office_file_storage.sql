@@ -9,7 +9,7 @@ create policy "OASIS admins upload office files"
 on storage.objects for insert to authenticated
 with check (
   bucket_id = 'oasis-office-files'
-  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and (storage.foldername(name))[1] = 'shared'
   and public.oasis_is_admin()
 );
 
