@@ -63,7 +63,7 @@ function getWorkerPhoto(id){
  });
 }
 function fileAsDataURL(blob){return new Promise((resolve,reject)=>{if(!blob){resolve(null);return}const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
-async function downloadWorkerRegistration(w){
+async async function downloadWorkerRegistration(w){
  if(!window.jspdf?.jsPDF){alert("PDF library did not load. Connect to the internet and reload OASIS.");return}
  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=15;
  const line=(y)=>{doc.setDrawColor(80);doc.line(M,y,W-M,y)};
@@ -837,8 +837,17 @@ function renderOasisForms(){
 $("save-customer-agreement")?.addEventListener("click",()=>saveOasisForm("Customer Agreement",[
  ["Customer / company","form-customer-name"],["Contact person","form-customer-contact"],["Address","form-customer-address"],["Service / scope","form-customer-service"],["Agreed fee (₹)","form-customer-fee"],["Start date","form-customer-start"],["End date","form-customer-end"],["Terms and conditions","form-customer-terms"],["Authorised signatory","form-customer-signatory"]
 ]));
+$("form-worker-photo")?.addEventListener("change",()=>{$("form-worker-photo-name").textContent=$("form-worker-photo").files[0]?.name||"No photo selected."});
+$("download-worker-registration-form")?.addEventListener("click",async()=>{
+ const photo=$("form-worker-photo")?.files?.[0];
+ if(!photo){$("form-worker-status").textContent="Please choose the worker's photo first.";return}
+ const id="form-worker-"+Date.now();
+ const worker={id,name:$("form-worker-name").value.trim(),place:$("form-worker-address").value.trim(),parentage:$("form-worker-parentage").value.trim(),address:$("form-worker-address").value.trim(),pin:$("form-worker-pin").value.trim(),skill:$("form-worker-skill").value,role:$("form-worker-role").value.trim(),arrivalDate:$("form-worker-arrival").value,medicalTests:$("form-worker-medical-tests").value.trim(),medicalRemarks:$("form-worker-medical-remarks").value.trim(),qualification:$("form-worker-qualification").value,bloodGroup:$("form-worker-blood-group").value.trim(),emergencyContact:$("form-worker-phone").value.trim(),vendorName:$("form-worker-vendor").value.trim(),vendorParentage:$("form-worker-vendor-parentage").value.trim(),vendorAddress:$("form-worker-vendor-address").value.trim(),vendorContact:$("form-worker-vendor-contact").value.trim()};
+ try{await saveScanPhoto(id,photo);await downloadWorkerRegistration(worker);$("form-worker-status").textContent="PDF generated. Check the downloaded file and verify every field before use."}
+ catch(e){$("form-worker-status").textContent="Could not create the PDF: "+(e.message||"Please try again.")}
+});
 $("save-worker-form")?.addEventListener("click",()=>saveOasisForm("Worker Record",[
- ["Worker full name","form-worker-name"],["Job role","form-worker-role"],["Posting location","form-worker-location"],["Contact number","form-worker-phone"],["Joining date","form-worker-start"],["Shift / duty timing","form-worker-shift"],["Wage / salary (₹)","form-worker-pay"],["Employment status","form-worker-status"],["Additional work notes","form-worker-notes"]
+ ["Worker full name","form-worker-name"],["Parentage","form-worker-parentage"],["Permanent address","form-worker-address"],["PIN code","form-worker-pin"],["Skill description","form-worker-role"],["Arrival date","form-worker-arrival"],["Medical tests","form-worker-medical-tests"],["Medical remarks","form-worker-medical-remarks"],["Qualification","form-worker-qualification"],["Blood group","form-worker-blood-group"],["Emergency contact","form-worker-phone"],["Vendor name","form-worker-vendor"],["Vendor parentage","form-worker-vendor-parentage"],["Vendor address","form-worker-vendor-address"],["Vendor contact","form-worker-vendor-contact"]
 ]));
 $("save-affidavit-form")?.addEventListener("click",()=>saveOasisForm("Affidavit Draft",[
  ["Affidavit type","form-affidavit-type"],["Deponent / person's name","form-affidavit-person"],["Address","form-affidavit-address"],["Date","form-affidavit-date"],["Declaration text","form-affidavit-declaration"],["Witness name","form-affidavit-witness"],["Document status","form-affidavit-status"]
