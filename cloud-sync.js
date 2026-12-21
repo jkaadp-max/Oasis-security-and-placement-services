@@ -6,7 +6,7 @@
   "oasis_daybook_v2","oasis_clients_v1","oasis_docs_v1","oasis_posts_v1",
   "oasis_workers_v1","oasis_vendor_groups_v1","oasis_vendor_verification_register_v1",
   "oasis_vendor_ledger_v1","oasis_vendor_bills_v1","oasis_money_ledger_v1",
-  "oasis_master_chat_v1","oasis_master_names_v1","oasis_money_opening_v1","oasis_scans_v1","oasis_assistant_voice_prefs_v1"
+  "oasis_master_chat_v1","oasis_master_names_v1","oasis_money_opening_v1","oasis_scans_v1","oasis_assistant_voice_prefs_v1","oasis_forms_v1"
  ];
  const CFG="oasis_cloud_public_config_v1";
  let client=null, syncing=false, queued=new Set(), flushTimer=null;
