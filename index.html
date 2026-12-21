@@ -77,4 +77,18 @@
   <div class="assistant-voice-controls"><label for="oasis-voice-language">Assistant language</label><select id="oasis-voice-language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="ur-IN">Urdu</option></select></div><div class="assistant-tools"><button id="oasis-voice" class="primary">🎙 Talk to OASIS</button><button id="oasis-stop-listening" class="secondary" disabled>Stop listening</button><button id="oasis-stop-speaking" class="secondary">Stop speaking</button></div><p id="oasis-voice-status" class="voice-status" aria-live="polite">Tap Talk to OASIS, allow microphone access, and speak a command.</p>
   <small class="assistant-disclaimer">OASIS understands spoken commands but does not identify a person by voice. Data stays in this browser on this device. Review changes before saving. No continuous background listening or voiceprint storage.</small>
 </aside>
-<footer>OASIS AI · OFFICE INTELLIGENCE <span>Oasis Security and Placement Services</span></footer></main></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="biometric-bridge.js" defer></script><script src="app.js" defer></script><script src="cloud-sync.js" defer></script></body></html>
+<footer>OASIS AI · OFFICE INTELLIGENCE <span>Oasis Security and Placement Services</span></footer></main></div><script>
+/* Navigation fallback: keep workspace tabs clickable even if a later app module fails. */
+document.addEventListener("click",function(event){
+ const button=event.target.closest(".nav,[data-go]");
+ if(!button)return;
+ const id=button.dataset.view||button.dataset.go;
+ if(!id)return;
+ const view=document.getElementById(id);
+ if(!view)return;
+ document.querySelectorAll(".nav").forEach(item=>item.classList.toggle("active",item.dataset.view===id));
+ document.querySelectorAll(".view").forEach(item=>item.classList.toggle("hidden",item.id!==id));
+ const labels={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",scan:"Scan & Upload",data:"Office Data Center",assistant:"Oasis AI Search",master:"Master Control"};
+ const heading=document.getElementById("page-title");if(heading)heading.textContent=labels[id]||"OASIS AI";
+});
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="biometric-bridge.js" defer></script><script src="app.js" defer></script><script src="cloud-sync.js" defer></script></body></html>
