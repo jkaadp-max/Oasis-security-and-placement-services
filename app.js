@@ -50,6 +50,56 @@ function deleteClient(id){if(!confirm("Delete this client and its payment histor
 
 // Worker register prototype: stores only Aadhaar last four digits, never a full number.
 const WORKERS_KEY="oasis_workers_v1";
+function getWorkerPhoto(id){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB){resolve(null);return}
+  const req=indexedDB.open("OasisScanStorage",1);
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains("photos")){db.close();resolve(null);return}
+   const tx=db.transaction("photos","readonly"),get=tx.objectStore("photos").get(id);
+   get.onsuccess=()=>{const row=get.result;db.close();resolve(row?.blob||null)};
+   get.onerror=()=>{db.close();reject(get.error)};
+  };
+ });
+}
+function fileAsDataURL(blob){return new Promise((resolve,reject)=>{if(!blob){resolve(null);return}const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
+async function downloadWorkerRegistration(w){
+ if(!window.jspdf?.jsPDF){alert("PDF library did not load. Connect to the internet and reload OASIS.");return}
+ const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=15;
+ const line=(y)=>{doc.setDrawColor(80);doc.line(M,y,W-M,y)};
+ const field=(label,value,x,y,width)=>{doc.setFont("times","normal");doc.setFontSize(10);doc.text(label,x,y);doc.setFont("times","bold");doc.text(String(value||"________________________").slice(0,70),x+42,y,{maxWidth:width-42});doc.setFont("times","normal")};
+ doc.setTextColor(20);doc.setFont("times","bold");doc.setFontSize(14);doc.text("OASIS SECURITY AND PLACEMENT SERVICES",W/2,18,{align:"center"});doc.setFontSize(12);doc.text("PRIVATE LIMITED",W/2,24,{align:"center"});doc.setFontSize(8);doc.text("AN ISO 9001-2015 CERTIFIED COMPANY",W/2,30,{align:"center"});
+ doc.setFontSize(8);doc.setFont("times","normal");doc.text("hr@oasisservicesgroup.com  |  info@oasisservicesgroup.com",W/2,36,{align:"center"});
+ doc.text("REF No: OSG/RF/____________/______",M,48);doc.text("Dated: ____/____/________",W-M,48,{align:"right"});
+ doc.setFont("times","bold");doc.setFontSize(13);doc.text("Registration Form",W/2,59,{align:"center"});doc.line(82,60,128,60);
+ try{const blob=await getWorkerPhoto(w.id),data=await fileAsDataURL(blob);if(data){const fmt=String(data).startsWith("data:image/png")?"PNG":"JPEG";doc.addImage(data,fmt,W-M-36,64,36,42,"workerPhoto","MEDIUM")}}
+ catch(e){console.warn("Worker photo could not be loaded",e)}
+ doc.setFont("times","normal");doc.setFontSize(10);
+ const rows=[
+ ["1) Name of the Worker:",w.name],["2) S/O D/O W/O:",w.parentage||""],["3) Permanent Address:",w.address||w.place],["Pin:",w.pin||""],["4) UID No:",""],["5) Nature of Skill of Worker:",w.skill||"Unskilled / Semi-Skilled / Fully Skilled"],["6) Description of Skill:",w.role],["7) Date of Arrival at Company Office:",w.arrivalDate||""],["8) Medical Tests Conducted:",w.medicalTests||""],["9) Medical Exam Remarks:",w.medicalRemarks||""],["10) Whether Qualified / Disqualified:",w.qualification||""],["Blood Group:",w.bloodGroup||""],["11) Emergency Contact:",w.emergencyContact||w.phone]
+ ];
+ let y=75;rows.forEach(([label,value],i)=>{if(i===3||i===11)y+=2;doc.text(label,M,y);const start=(i===3||i===11)?95:76;doc.text(String(value||"________________________________________").slice(0,65),start,y,{maxWidth:W-start-M});y+=8});
+ y+=6;doc.setFont("times","bold");doc.text("In-charge Clerk Signature",M+5,y);doc.text("Director Signature",W-M-5,y,{align:"right"});y+=12;doc.text("VENDOR DETAILS",W/2,y,{align:"center"});y+=10;doc.setFont("times","normal");
+ [["I. Name:",""],["II. Parentage:",""],["III. Permanent Address:",""],["IV. Contact Details:",""]].forEach(([l,v])=>{doc.text(l,M,y);doc.text(v||"____________________________________________________________",M+40,y);y+=9});
+ doc.setFontSize(8);doc.text("CORPORATE OFFICE: RAJBAGH SRINAGAR JAMMU AND KASHMIR 190008",W/2,285,{align:"center"});doc.setTextColor(20,70,130);doc.text("www.oasisservicesgroup.com",W/2,290,{align:"center"});
+ doc.addPage();doc.setTextColor(20);doc.setFont("times","bold");doc.setFontSize(14);doc.text("Terms and Conditions",W/2,20,{align:"center"});
+ const terms=[
+ "A passport sized photograph of the Worker is to be affixed on the top right corner of the front side of this page.",
+ "A passport sized photograph of the Vendor is to be affixed adjacent to and on the right side of Vendor Details on the front side.",
+ "All Workers shall be mandatorily registered with the Company vide this Registration Form, irrespective of employment status.",
+ "Filling this form does not confer any right to employment unless the Worker is found eligible and eligibility is communicated.",
+ "The Registration Form shall be filled up and signed by the Worker and Vendor first, then by the Clerk In-Charge and lastly by a Director.",
+ "All Workers shall undergo a Medical Examination at arrival. Qualification or disqualification is decided by the Company based on the results.",
+ "Medical examination expenditure shall initially be borne solely by the concerned Vendor.",
+ "Workers shall be provided accommodation and food free of charge until the final eligibility decision is made.",
+ "If eligible, a separate contractual agreement shall be signed within 15 days from the date of this Registration Form.",
+ "If ineligible, accommodation, food and return transport expenditure shall be the Vendor's liability.",
+ "Workers submitting this form shall be required to execute an Employer-Employee Agreement for a duration not less than 12 months."
+ ];
+ doc.setFont("times","normal");doc.setFontSize(9);let ty=32;terms.forEach((t,i)=>{const lines=doc.splitTextToSize((i+1)+". "+t,W-2*M);doc.text(lines,M,ty);ty+=lines.length*5+3});
+ ty+=8;doc.text("I acknowledge that the information provided above is true to the best of my knowledge and belief. I have understood and agree to the terms and conditions of this form of my free will and full consent.",M,ty,{maxWidth:W-2*M});ty+=24;doc.text("Signature / Left Hand Thumb Impression of the Worker: ______________________________",M,ty);ty+=25;doc.text("Signature / Left Hand Thumb Impression of the Vendor: ______________________________",M,ty);
+ doc.setFontSize(8);doc.text("CORPORATE OFFICE: RAJBAGH SRINAGAR JAMMU AND KASHMIR 190008",W/2,285,{align:"center"});doc.save("OASIS-Worker-Registration-"+(w.name||"Worker").replace(/[^a-z0-9-]/gi,"_")+".pdf");
+}
 function renderWorkers(){
  const q=$("worker-search").value.toLowerCase(),all=read(WORKERS_KEY);
  const matches=all.filter(w=>[w.name,w.place,w.role,w.phone,w.aadhaarLast4,w.aadhaarStatus].join(" ").toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
@@ -72,7 +122,7 @@ function renderWorkers(){
    if(!write(WORKERS_KEY,rows)){alert("Could not update worker record.");return}renderWorkers();
   });
   const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete record";del.addEventListener("click",()=>{if(!confirm("Delete this worker record from this browser?"))return;write(WORKERS_KEY,read(WORKERS_KEY).filter(x=>x.id!==w.id));renderWorkers()});
-  actions.append(edit,del);el.append(h,meta,p,actions);return el;
+  const pdf=document.createElement("button");pdf.className="secondary";pdf.type="button";pdf.textContent="Download Registration PDF";pdf.addEventListener("click",()=>downloadWorkerRegistration(w));actions.append(edit,pdf,del);el.append(h,meta,p,actions);return el;
  });
 }
 $("worker-photo").addEventListener("change",()=>{$("worker-photo-name").textContent=$("worker-photo").files[0]?.name||"Photo is not uploaded or saved."});
@@ -84,7 +134,7 @@ $("save-worker").addEventListener("click",async()=>{
  const id="worker-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
  try{
   const photoStored=photo?await saveScanPhoto(id,photo):false;
-  const rows=read(WORKERS_KEY);rows.push({id,name,place,role:$("worker-role").value.trim(),phone:$("worker-phone").value.trim(),aadhaarLast4:last4,aadhaarStatus:$("worker-aadhaar-status").value,photoName:photo?.name||"",photoStored,created:Date.now()});
+  const rows=read(WORKERS_KEY);rows.push({id,name,place,address:place,role:$("worker-role").value.trim(),phone:$("worker-phone").value.trim(),aadhaarLast4:last4,aadhaarStatus:$("worker-aadhaar-status").value,photoName:photo?.name||"",photoStored,created:Date.now()});
   if(!write(WORKERS_KEY,rows))throw new Error("Could not save. Browser storage may be full.");
   ["worker-name","worker-place","worker-role","worker-phone","worker-aadhaar-last4","worker-photo"].forEach(id=>$(id).value="");$("worker-aadhaar-status").value="Not checked";$("worker-photo-name").textContent="Photo saved with the worker record.";$("worker-status").textContent="Worker record saved. Its photo will be included in cloud backup when connected.";renderWorkers();
  }catch(error){$("worker-status").textContent=error.message||"Could not save worker photo. Check device storage and try again."}
