@@ -394,7 +394,8 @@ function assistantCommand(raw){
   if(q.includes("pending vendor bill")||q.includes("unpaid invoice")||q.includes("outstanding invoice")){
     const pending=read(VENDOR_BILLS_KEY).filter(x=>(Number(x.amount)||0)>(Number(x.paid)||0)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     if(!pending.length){say("There are no vendor invoices with an outstanding balance in the saved records.");return}
-    say("I found "+pending.length+" invoices with outstanding balances. "+pending.slice(0,6).map(x=>(x.vendor||"Vendor")+" invoice "+(x.invoiceNo||"without number")+" has "+money(Math.max(0,(Number(x.amount)||0)-(Number(x.paid)||0)) )+" due. Review the Bills and Invoices section for details.");return
+    const details=pending.slice(0,6).map(x=>(x.vendor||"Vendor")+" invoice "+(x.invoiceNo||"without number")+" has "+money(Math.max(0,(Number(x.amount)||0)-(Number(x.paid)||0)))+" due").join("; ");
+    say("I found "+pending.length+" invoices with outstanding balances. "+details+". Review the Bills and Invoices section for details.");return
   }
   if(q.includes("how many worker")||q.includes("worker count")||q.includes("staff count")){
     const workers=read(WORKERS_KEY);say("There are "+workers.length+" worker records saved in OASIS.");return
