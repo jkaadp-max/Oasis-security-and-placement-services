@@ -129,7 +129,7 @@ document.addEventListener("click",function(event){
  if(!view)return;
  document.querySelectorAll(".nav").forEach(item=>item.classList.toggle("active",item.dataset.view===id));
  document.querySelectorAll(".view").forEach(item=>item.classList.toggle("hidden",item.id!==id));
- const labels={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",scan:"Scan & Upload",data:"Office Data Center",assistant:"Oasis AI Search",master:"Master Control"};
+ const labels={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",scan:"Scan & Upload",data:"Office Data Center",assistant:"Oasis AI Search",master:"Master Control",forms:"OASIS Forms"};
  const heading=document.getElementById("page-title");if(heading)heading.textContent=labels[id]||"OASIS AI";
 });
 </script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="biometric-bridge.js" defer></script><script src="app.js" defer></script><script src="cloud-sync.js" defer></script></body></html>
