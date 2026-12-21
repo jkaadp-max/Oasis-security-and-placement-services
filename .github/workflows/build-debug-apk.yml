@@ -68,6 +68,50 @@ jobs:
           manifest.write_text(text)
           PY
 
+      - name: Enable Android WebView PDF downloads
+        run: |
+          mkdir -p android/app/src/main/java/com/oasis/companyworkspace
+          cat > android/app/src/main/java/com/oasis/companyworkspace/MainActivity.java <<'JAVA'
+          package com.oasis.companyworkspace;
+
+          import android.app.DownloadManager;
+          import android.content.Context;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.webkit.CookieManager;
+          import android.webkit.URLUtil;
+          import android.webkit.WebView;
+          import android.widget.Toast;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = getBridge().getWebView();
+                  webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+                      try {
+                          String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                          DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                          request.setMimeType(mimeType);
+                          request.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
+                          request.addRequestHeader("User-Agent", userAgent);
+                          request.setTitle(fileName);
+                          request.setDescription("Downloading OASIS document");
+                          request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                          request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+                          DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                          manager.enqueue(request);
+                          Toast.makeText(this, "Downloading " + fileName, Toast.LENGTH_SHORT).show();
+                      } catch (Exception error) {
+                          Toast.makeText(this, "Download failed. Please try again.", Toast.LENGTH_LONG).show();
+                      }
+                  });
+              }
+          }
+          JAVA
+
       - name: Sync web app into Android project
         run: npx cap sync android
 
