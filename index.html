@@ -68,16 +68,29 @@
 <button id="save-customer-agreement" class="primary form-save">Save customer agreement</button>
 </section>
 <section class="panel day-editor oasis-form-card"><small class="step">FORM 02</small><h3>Worker Record</h3>
-<label for="form-worker-name">Worker full name *</label><input id="form-worker-name" maxlength="150" placeholder="Worker name">
-<label for="form-worker-role">Job role</label><input id="form-worker-role" maxlength="120" placeholder="Guard, supervisor, housekeeping...">
-<label for="form-worker-location">Posting location</label><input id="form-worker-location" maxlength="180" placeholder="Work site / city">
-<label for="form-worker-phone">Contact number</label><input id="form-worker-phone" type="tel" maxlength="20" placeholder="Contact number">
-<label for="form-worker-start">Joining date</label><input id="form-worker-start" type="date">
-<label for="form-worker-shift">Shift / duty timing</label><input id="form-worker-shift" maxlength="120" placeholder="Day / night / shift timing">
-<label for="form-worker-pay">Wage / salary (₹)</label><input id="form-worker-pay" type="number" min="0" step="0.01" placeholder="0.00">
-<label for="form-worker-status">Employment status</label><select id="form-worker-status"><option>Active</option><option>Pending joining</option><option>On leave</option><option>Relieved</option></select>
-<label for="form-worker-notes">Additional work notes</label><textarea id="form-worker-notes" rows="3" maxlength="3000" placeholder="Training, uniform issue, duty notes..."></textarea>
-<button id="save-worker-form" class="primary form-save">Save worker form</button>
+<p class="hint">Upload the worker's passport-size photo, enter the registration details you have, then download the registration PDF.</p>
+<label for="form-worker-photo">Worker photograph *</label><input id="form-worker-photo" type="file" accept="image/*" capture="environment"><p id="form-worker-photo-name" class="hint">No photo selected.</p>
+<label for="form-worker-name">Name of the Worker</label><input id="form-worker-name" maxlength="150" placeholder="Worker full name">
+<label for="form-worker-parentage">S/O D/O W/O</label><input id="form-worker-parentage" maxlength="150" placeholder="Parentage">
+<label for="form-worker-address">Permanent Address</label><textarea id="form-worker-address" rows="2" maxlength="1000" placeholder="Permanent address"></textarea>
+<label for="form-worker-pin">PIN code</label><input id="form-worker-pin" inputmode="numeric" maxlength="6" placeholder="PIN code">
+<label for="form-worker-uid">UID No. (leave blank if not required)</label><input id="form-worker-uid" maxlength="30" placeholder="Optional; avoid entering sensitive ID numbers">
+<label for="form-worker-skill">Nature of Skill</label><select id="form-worker-skill"><option>Unskilled</option><option>Semi-Skilled</option><option>Fully Skilled</option></select>
+<label for="form-worker-role">Description of Skill</label><input id="form-worker-role" maxlength="180" placeholder="Description of skill">
+<label for="form-worker-arrival">Date of Arrival at Company Office</label><input id="form-worker-arrival" type="date">
+<label for="form-worker-medical-tests">Medical Tests Conducted</label><input id="form-worker-medical-tests" maxlength="180">
+<label for="form-worker-medical-remarks">Medical Exam Remarks</label><input id="form-worker-medical-remarks" maxlength="180">
+<label for="form-worker-qualification">Qualified / Disqualified</label><select id="form-worker-qualification"><option value="">Not entered</option><option>Qualified</option><option>Disqualified</option><option>Pending</option></select>
+<label for="form-worker-blood-group">Blood Group</label><input id="form-worker-blood-group" maxlength="8" placeholder="Optional">
+<label for="form-worker-phone">Emergency Contact</label><input id="form-worker-phone" type="tel" maxlength="20">
+<div class="divider"></div><small class="step">VENDOR DETAILS</small>
+<label for="form-worker-vendor">Vendor Name</label><input id="form-worker-vendor" maxlength="150">
+<label for="form-worker-vendor-parentage">Vendor Parentage</label><input id="form-worker-vendor-parentage" maxlength="150">
+<label for="form-worker-vendor-address">Vendor Permanent Address</label><textarea id="form-worker-vendor-address" rows="2" maxlength="1000"></textarea>
+<label for="form-worker-vendor-contact">Vendor Contact Details</label><input id="form-worker-vendor-contact" maxlength="40">
+<button id="download-worker-registration-form" class="primary form-save" type="button">Download Worker Registration PDF</button>
+<p id="form-worker-status" class="local-note" aria-live="polite">The PDF is generated on this device. Review all details before printing or signing.</p>
+<button id="save-worker-form" class="secondary form-save" type="button">Save worker form details</button>
 </section>
 <section class="panel day-editor oasis-form-card"><small class="step">FORM 03</small><h3>Affidavit</h3>
 <label for="form-affidavit-type">Affidavit type *</label><select id="form-affidavit-type"><option value="">Choose type</option><option>Worker declaration</option><option>Address declaration</option><option>Employment declaration</option><option>Other</option></select>
