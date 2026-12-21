@@ -63,7 +63,7 @@ function getWorkerPhoto(id){
  });
 }
 function fileAsDataURL(blob){return new Promise((resolve,reject)=>{if(!blob){resolve(null);return}const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
-async async function downloadWorkerRegistration(w){
+async function downloadWorkerRegistration(w){
  if(!window.jspdf?.jsPDF){alert("PDF library did not load. Connect to the internet and reload OASIS.");return}
  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=15;
  const line=(y)=>{doc.setDrawColor(80);doc.line(M,y,W-M,y)};
@@ -80,7 +80,7 @@ async async function downloadWorkerRegistration(w){
  ];
  let y=75;rows.forEach(([label,value],i)=>{if(i===3||i===11)y+=2;doc.text(label,M,y);const start=(i===3||i===11)?95:76;doc.text(String(value||"________________________________________").slice(0,65),start,y,{maxWidth:W-start-M});y+=8});
  y+=6;doc.setFont("times","bold");doc.text("In-charge Clerk Signature",M+5,y);doc.text("Director Signature",W-M-5,y,{align:"right"});y+=12;doc.text("VENDOR DETAILS",W/2,y,{align:"center"});y+=10;doc.setFont("times","normal");
- [["I. Name:",""],["II. Parentage:",""],["III. Permanent Address:",""],["IV. Contact Details:",""]].forEach(([l,v])=>{doc.text(l,M,y);doc.text(v||"____________________________________________________________",M+40,y);y+=9});
+ [["I. Name:",w.vendorName],["II. Parentage:",w.vendorParentage],["III. Permanent Address:",w.vendorAddress],["IV. Contact Details:",w.vendorContact]].forEach(([l,v])=>{doc.text(l,M,y);doc.text(String(v||"____________________________________________________________").slice(0,100),M+40,y,{maxWidth:W-M-(M+40)});y+=9});
  doc.setFontSize(8);doc.text("CORPORATE OFFICE: RAJBAGH SRINAGAR JAMMU AND KASHMIR 190008",W/2,285,{align:"center"});doc.setTextColor(20,70,130);doc.text("www.oasisservicesgroup.com",W/2,290,{align:"center"});
  doc.addPage();doc.setTextColor(20);doc.setFont("times","bold");doc.setFontSize(14);doc.text("Terms and Conditions",W/2,20,{align:"center"});
  const terms=[
@@ -846,9 +846,20 @@ $("download-worker-registration-form")?.addEventListener("click",async()=>{
  try{await saveScanPhoto(id,photo);await downloadWorkerRegistration(worker);$("form-worker-status").textContent="PDF generated. Check the downloaded file and verify every field before use."}
  catch(e){$("form-worker-status").textContent="Could not create the PDF: "+(e.message||"Please try again.")}
 });
-$("save-worker-form")?.addEventListener("click",()=>saveOasisForm("Worker Record",[
- ["Worker full name","form-worker-name"],["Parentage","form-worker-parentage"],["Permanent address","form-worker-address"],["PIN code","form-worker-pin"],["Skill description","form-worker-role"],["Arrival date","form-worker-arrival"],["Medical tests","form-worker-medical-tests"],["Medical remarks","form-worker-medical-remarks"],["Qualification","form-worker-qualification"],["Blood group","form-worker-blood-group"],["Emergency contact","form-worker-phone"],["Vendor name","form-worker-vendor"],["Vendor parentage","form-worker-vendor-parentage"],["Vendor address","form-worker-vendor-address"],["Vendor contact","form-worker-vendor-contact"]
-]));
+$("save-worker-form")?.addEventListener("click",async()=>{
+ const name=$("form-worker-name").value.trim(),photo=$("form-worker-photo")?.files?.[0];
+ if(!name){$("form-worker-status").textContent="Enter the worker's name before saving.";return}
+ const id="form-worker-"+Date.now();
+ try{
+  if(photo) await saveScanPhoto(id,photo);
+  const fields=[["Worker full name","form-worker-name"],["Parentage","form-worker-parentage"],["Permanent address","form-worker-address"],["PIN code","form-worker-pin"],["Skill description","form-worker-role"],["Arrival date","form-worker-arrival"],["Medical tests","form-worker-medical-tests"],["Medical remarks","form-worker-medical-remarks"],["Qualification","form-worker-qualification"],["Blood group","form-worker-blood-group"],["Emergency contact","form-worker-phone"],["Vendor name","form-worker-vendor"],["Vendor parentage","form-worker-vendor-parentage"],["Vendor address","form-worker-vendor-address"],["Vendor contact","form-worker-vendor-contact"]];
+  const record={id,type:"Worker Record",photoStored:!!photo,fields:fields.map(([label,key])=>({label,value:($(key)?.value||"").trim()})),created:Date.now()};
+  const rows=read(KEYS.forms);rows.push(record);
+  if(!write(KEYS.forms,rows))throw new Error("Storage is full or unavailable.");
+  renderOasisForms();
+  $("form-worker-status").textContent="Worker form saved in OASIS Forms"+(photo?" with the photo saved on this device.":".");
+ }catch(e){$("form-worker-status").textContent="Could not save: "+(e.message||"Please try again.");}
+});
 $("save-affidavit-form")?.addEventListener("click",()=>saveOasisForm("Affidavit Draft",[
  ["Affidavit type","form-affidavit-type"],["Deponent / person's name","form-affidavit-person"],["Address","form-affidavit-address"],["Date","form-affidavit-date"],["Declaration text","form-affidavit-declaration"],["Witness name","form-affidavit-witness"],["Document status","form-affidavit-status"]
 ]));
