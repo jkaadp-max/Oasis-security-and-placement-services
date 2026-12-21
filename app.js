@@ -331,6 +331,45 @@ $("oasis-assistant-toggle").addEventListener("click",assistantOpen);
 $("oasis-assistant-close").addEventListener("click",()=>{stopAssistantListening();assistantPanel.classList.add("hidden")});
 $("oasis-stop-speaking").addEventListener("click",()=>window.speechSynthesis?.cancel());
 $("oasis-stop-listening").addEventListener("click",()=>{stopAssistantListening();assistantVoiceStatus("Voice listening stopped.")});
+function assistantWorkspaceData(){
+ const collections=[
+  ["Day Book",read(KEYS.entries)],["Clients",read(KEYS.clients)],["Office documents",read(KEYS.docs)],
+  ["Workers",read(WORKERS_KEY)],["Vendor groups",read(VENDOR_GROUPS_KEY)],["Vendor ledger entries",read(VENDOR_LEDGER_KEY)],
+  ["Vendor invoices",read(VENDOR_BILLS_KEY)],["Money transactions",read(LEDGER_KEY)],["Scans",read(SCANS_KEY)]
+ ];
+ const clients=read(KEYS.clients),bills=read(VENDOR_BILLS_KEY),vendorRows=read(VENDOR_GROUPS_KEY),workers=read(WORKERS_KEY);
+ const vendorNames=[...new Set(vendorRows.map(x=>(x.vendor||"").trim()).filter(Boolean))];
+ const clientFees=clients.reduce((n,x)=>n+(Number(x.fee)||0),0);
+ const clientReceived=clients.reduce((n,x)=>n+(x.payments||[]).reduce((s,p)=>s+(Number(p.amount)||0),0),0);
+ const billAmount=bills.reduce((n,x)=>n+(Number(x.amount)||0),0);
+ const billPaid=bills.reduce((n,x)=>n+(Number(x.paid)||0),0);
+ const ledger=read(LEDGER_KEY);
+ const ledgerIn=ledger.filter(x=>x.type==="in").reduce((n,x)=>n+(Number(x.amount)||0),0);
+ const ledgerOut=ledger.filter(x=>x.type==="out").reduce((n,x)=>n+(Number(x.amount)||0),0);
+ return {collections,clients,bills,vendorRows,workers,vendorNames,clientFees,clientReceived,billAmount,billPaid,ledger,ledgerIn,ledgerOut};
+}
+function assistantOfficeReport(){
+ const d=assistantWorkspaceData();
+ const countLine=d.collections.map(([name,rows])=>name+": "+rows.length).join("; ");
+ const cash=$("ledger-cash")?.textContent||"not available",bank=$("ledger-bank")?.textContent||"not available";
+ return "OASIS workspace analysis. "+countLine+". Unique vendors: "+d.vendorNames.length+". Client fees recorded: "+money(d.clientFees)+", client payments received: "+money(d.clientReceived)+", calculated client balance: "+money(Math.max(0,d.clientFees-d.clientReceived))+". Vendor invoices: "+d.bills.length+", billed: "+money(d.billAmount)+", paid: "+money(d.billPaid)+", outstanding: "+money(Math.max(0,d.billAmount-d.billPaid))+". Money ledger receipts: "+money(d.ledgerIn)+", payments out: "+money(d.ledgerOut)+". Current recorded cash: "+cash+", bank: "+bank+". This is a summary of records saved in the app, not a bank verification or an audit.";
+}
+function assistantSearchAll(term){
+ const q=term.toLowerCase(),d=assistantWorkspaceData(),matches=[];
+ const add=(kind,rows,getTitle,getBody)=>rows.forEach(x=>{
+  const hay=JSON.stringify(x).toLowerCase();
+  if(hay.includes(q)&&matches.length<8)matches.push(kind+": "+getTitle(x)+(getBody(x)?" — "+getBody(x):""));
+ });
+ add("Client",d.clients,x=>x.name||"Unnamed client",x=>x.status||"");
+ add("Worker",d.workers,x=>x.name||"Unnamed worker",x=>[x.role,x.place].filter(Boolean).join(", "));
+ add("Vendor",d.vendorRows,x=>x.vendor||"Unnamed vendor",x=>[x.group,x.arrivalDate].filter(Boolean).join(", "));
+ add("Invoice",d.bills,x=>(x.vendor||"Vendor")+" "+(x.invoiceNo||""),x=>"Due "+money(Math.max(0,(Number(x.amount)||0)-(Number(x.paid)||0))));
+ add("Day Book",read(KEYS.entries),x=>x.type+" · "+x.date,x=>x.text);
+ add("Office document",read(KEYS.docs),x=>x.title||"Untitled document",x=>x.category||"");
+ add("Vendor ledger",read(VENDOR_LEDGER_KEY),x=>(x.vendor||"Vendor")+" · "+x.date,x=>x.type+" "+money(x.amount));
+ add("Money transaction",d.ledger,x=>(x.party||"Transaction")+" · "+x.date,x=>x.type+" "+money(x.amount));
+ return matches;
+}
 function assistantCommand(raw){
   const text=raw.trim(),q=text.toLowerCase();
   if(!text)return;
@@ -349,8 +388,28 @@ function assistantCommand(raw){
   ];
   const route=routes.find(r=>r.keys.some(k=>q==="open "+k||q==="go to "+k||q==="show "+k||q===k));
   if(route){go(route.id);say("Opening "+route.label+".");return}
+  if(q.includes("analy")||q.includes("full office report")||q.includes("all data summary")||q.includes("analyse all")||q.includes("analyze all")){
+    say(assistantOfficeReport());return
+  }
+  if(q.includes("pending vendor bill")||q.includes("unpaid invoice")||q.includes("outstanding invoice")){
+    const pending=read(VENDOR_BILLS_KEY).filter(x=>(Number(x.amount)||0)>(Number(x.paid)||0)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    if(!pending.length){say("There are no vendor invoices with an outstanding balance in the saved records.");return}
+    say("I found "+pending.length+" invoices with outstanding balances. "+pending.slice(0,6).map(x=>(x.vendor||"Vendor")+" invoice "+(x.invoiceNo||"without number")+" has "+money(Math.max(0,(Number(x.amount)||0)-(Number(x.paid)||0)) )+" due. Review the Bills and Invoices section for details.");return
+  }
+  if(q.includes("how many worker")||q.includes("worker count")||q.includes("staff count")){
+    const workers=read(WORKERS_KEY);say("There are "+workers.length+" worker records saved in OASIS.");return
+  }
+  if(q.includes("how many vendor")||q.includes("vendor count")){
+    const names=[...new Set(read(VENDOR_GROUPS_KEY).map(x=>(x.vendor||"").trim()).filter(Boolean))];say("There are "+names.length+" unique vendors in "+read(VENDOR_GROUPS_KEY).length+" vendor group records.");return
+  }
+  if(q.startsWith("search all ")||q.startsWith("find in all ")||q.startsWith("find record ")||q.startsWith("search record ")){
+    const term=text.replace(/^(search all|find in all|find record|search record)\\s+/i,"").trim();
+    if(!term){say("Tell me a name or word to search for.");return}
+    const matches=assistantSearchAll(term);
+    say(matches.length?"I found "+matches.length+" matching records. "+matches.join(". "):"I couldn't find "+term+" in the saved OASIS records.");return
+  }
   if(q.includes("help")||q==="what can you do"){
-    say("I am OASIS, your personal office assistant. I can open Dashboard, Post Studio, Smart Day Book, Cash in Hand, Money In and Out, Client Records and Office Data Center. I can search records, prepare a client form, add Day Book notes, prepare money entries, and read office and payment summaries. Try: prepare new client Acme, read office summary, read payment summary, prepare cash received 500, or add note followed by your note.");return
+    say("I am OASIS, your personal office assistant. I can open Dashboard, Post Studio, Smart Day Book, Cash in Hand, Money In and Out, Client Records and Office Data Center. I can search across saved records, analyse office data, count workers and vendors, list unpaid vendor invoices, prepare client and money forms, add Day Book notes, and read office and payment summaries. Try: prepare new client Acme, read office summary, read payment summary, prepare cash received 500, or add note followed by your note.");return
   }
   if(q.startsWith("prepare new client")||q.startsWith("add new client")){
     const name=text.replace(/^(prepare new client|add new client)\s*/i,"").trim();
@@ -413,7 +472,7 @@ function assistantCommand(raw){
     say(count?"I found "+count+" matching saved records. Results are on Oasis AI Search.":"I couldn't find a matching saved record. Results are on Oasis AI Search.");return
   }
   if(q.includes("summary")||q.includes("how many")||q.includes("status")){
-    say("Your local workspace currently has "+read(KEYS.entries).length+" Day Book entries, "+read(KEYS.clients).length+" client records, and "+read(KEYS.docs).length+" document references. These are stored in this browser only.");return
+    say(assistantOfficeReport());return
   }
   if(q.includes("post")||q.includes("hiring")||q.includes("recruitment")){go("studio");say("Post Studio is open. Add your headline and message, then preview the artwork.");return}
   if(q.includes("client")){go("clients");if(q.includes("add")||q.includes("new"))$("client-name").focus();say("Client Records is open. You can add or search client records.");return}
