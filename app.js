@@ -64,7 +64,7 @@ function getWorkerPhoto(id){
 }
 function fileAsDataURL(blob){return new Promise((resolve,reject)=>{if(!blob){resolve(null);return}const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
 async function downloadWorkerRegistration(w){
- if(!window.jspdf?.jsPDF){alert("PDF library did not load. Connect to the internet and reload OASIS.");return}
+ if(!window.jspdf?.jsPDF){throw new Error("The PDF library did not load. Check internet access, reload OASIS, and try again.");}
  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=15;
  const line=(y)=>{doc.setDrawColor(80);doc.line(M,y,W-M,y)};
  const field=(label,value,x,y,width)=>{doc.setFont("times","normal");doc.setFontSize(10);doc.text(label,x,y);doc.setFont("times","bold");doc.text(String(value||"________________________").slice(0,70),x+42,y,{maxWidth:width-42});doc.setFont("times","normal")};
@@ -98,7 +98,16 @@ async function downloadWorkerRegistration(w){
  ];
  doc.setFont("times","normal");doc.setFontSize(9);let ty=32;terms.forEach((t,i)=>{const lines=doc.splitTextToSize((i+1)+". "+t,W-2*M);doc.text(lines,M,ty);ty+=lines.length*5+3});
  ty+=8;doc.text("I acknowledge that the information provided above is true to the best of my knowledge and belief. I have understood and agree to the terms and conditions of this form of my free will and full consent.",M,ty,{maxWidth:W-2*M});ty+=24;doc.text("Signature / Left Hand Thumb Impression of the Worker: ______________________________",M,ty);ty+=25;doc.text("Signature / Left Hand Thumb Impression of the Vendor: ______________________________",M,ty);
- doc.setFontSize(8);doc.text("CORPORATE OFFICE: RAJBAGH SRINAGAR JAMMU AND KASHMIR 190008",W/2,285,{align:"center"});doc.save("OASIS-Worker-Registration-"+(w.name||"Worker").replace(/[^a-z0-9-]/gi,"_")+".pdf");
+ doc.setFontSize(8);doc.text("CORPORATE OFFICE: RAJBAGH SRINAGAR JAMMU AND KASHMIR 190008",W/2,285,{align:"center"});
+ const filename="OASIS-Worker-Registration-"+(w.name||"Worker").replace(/[^a-z0-9-]/gi,"_")+".pdf";
+ const blob=doc.output("blob");
+ if(!blob||blob.size<500)throw new Error("The PDF file was empty.");
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");link.href=url;link.download=filename;link.rel="noopener";link.style.display="none";
+ document.body.appendChild(link);
+ try{link.click()}catch(e){document.body.removeChild(link);URL.revokeObjectURL(url);throw new Error("Your browser blocked the download. Open OASIS in Chrome and try again.")}
+ setTimeout(()=>{link.remove();URL.revokeObjectURL(url)},60000);
+ return true;
 }
 function renderWorkers(){
  const q=$("worker-search").value.toLowerCase(),all=read(WORKERS_KEY);
@@ -843,8 +852,13 @@ $("download-worker-registration-form")?.addEventListener("click",async()=>{
  if(!photo){$("form-worker-status").textContent="Please choose the worker's photo first.";return}
  const id="form-worker-"+Date.now();
  const worker={id,name:$("form-worker-name").value.trim(),place:$("form-worker-address").value.trim(),parentage:$("form-worker-parentage").value.trim(),address:$("form-worker-address").value.trim(),pin:$("form-worker-pin").value.trim(),skill:$("form-worker-skill").value,role:$("form-worker-role").value.trim(),arrivalDate:$("form-worker-arrival").value,medicalTests:$("form-worker-medical-tests").value.trim(),medicalRemarks:$("form-worker-medical-remarks").value.trim(),qualification:$("form-worker-qualification").value,bloodGroup:$("form-worker-blood-group").value.trim(),emergencyContact:$("form-worker-phone").value.trim(),vendorName:$("form-worker-vendor").value.trim(),vendorParentage:$("form-worker-vendor-parentage").value.trim(),vendorAddress:$("form-worker-vendor-address").value.trim(),vendorContact:$("form-worker-vendor-contact").value.trim()};
- try{await saveScanPhoto(id,photo);await downloadWorkerRegistration(worker);$("form-worker-status").textContent="PDF generated. Check the downloaded file and verify every field before use."}
- catch(e){$("form-worker-status").textContent="Could not create the PDF: "+(e.message||"Please try again.")}
+ const button=$("download-worker-registration-form");button.disabled=true;
+ try{
+  await saveScanPhoto(id,photo);
+  const ok=await downloadWorkerRegistration(worker);
+  if(ok)$("form-worker-status").textContent="PDF created. If it did not appear, open Chrome Downloads and check OASIS-Worker-Registration-"+(worker.name||"Worker").replace(/[^a-z0-9-]/gi,"_")+".pdf";
+ }catch(e){$("form-worker-status").textContent="PDF download failed: "+(e.message||"Please try again.")+". Try opening OASIS in Chrome."}
+ finally{button.disabled=false}
 });
 $("save-worker-form")?.addEventListener("click",async()=>{
  const name=$("form-worker-name").value.trim(),photo=$("form-worker-photo")?.files?.[0];
