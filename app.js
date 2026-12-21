@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const KEYS={entries:"oasis_daybook_v2",clients:"oasis_clients_v1",docs:"oasis_docs_v1",posts:"oasis_posts_v1"};
+const KEYS={entries:"oasis_daybook_v2",clients:"oasis_clients_v1",docs:"oasis_docs_v1",posts:"oasis_posts_v1",forms:"oasis_forms_v1"};
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return []}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -753,3 +753,43 @@ $("scan-save")?.addEventListener("click",async()=>{
  }catch{$("scan-save-status").textContent="Could not save. Check available device storage and try again.";$("scan-save").disabled=false}
 });
 renderScanHistory();
+
+ 
+/* OASIS Forms: customer agreements, worker records and affidavit drafts */
+function saveOasisForm(type,fields){
+ const clean=fields.map(([label,id])=>({label,value:($(id)?.value||"").trim()}));
+ const required=clean.filter((f)=>f.required);
+ const record={id:"form-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type,fields:clean.map(({label,value})=>({label,value})),created:Date.now()};
+ if(!clean.some(f=>f.value)){alert("Please complete the required fields.");return}
+ const rows=read(KEYS.forms);rows.push(record);
+ if(!write(KEYS.forms,rows)){alert("Could not save this form. Check device storage.");return}
+ fields.forEach(([,id])=>{const el=$(id);if(el&&el.tagName!=="SELECT")el.value="";});
+ renderOasisForms();
+ alert(type+" saved in the OASIS Forms register on this device.");
+}
+function renderOasisForms(){
+ const q=($("forms-search")?.value||"").toLowerCase();
+ const all=read(KEYS.forms).sort((a,b)=>b.created-a.created);
+ const shown=all.filter(x=>(x.type+" "+(x.fields||[]).map(f=>f.label+" "+f.value).join(" ")).toLowerCase().includes(q));
+ if($("forms-count"))$("forms-count").textContent=all.length+" saved form"+(all.length===1?"":"s")+" · "+shown.length+" shown";
+ renderList("forms-list",shown,"No matching forms found.",x=>{
+  const el=document.createElement("article");el.className="entry-card";
+  const h=document.createElement("b");h.textContent=x.type;
+  const time=document.createElement("time");time.textContent="Saved "+new Date(x.created).toLocaleString("en-IN");
+  const p=document.createElement("p");p.textContent=(x.fields||[]).filter(f=>f.value).map(f=>f.label+": "+f.value).join(" · ");
+  const del=document.createElement("button");del.type="button";del.className="transaction-delete";del.textContent="Delete";
+  del.addEventListener("click",()=>{if(!confirm("Delete this saved form?"))return;write(KEYS.forms,read(KEYS.forms).filter(v=>v.id!==x.id));renderOasisForms()});
+  el.append(h,time,p,del);return el;
+ });
+}
+$("save-customer-agreement")?.addEventListener("click",()=>saveOasisForm("Customer Agreement",[
+ ["Customer / company","form-customer-name"],["Contact person","form-customer-contact"],["Address","form-customer-address"],["Service / scope","form-customer-service"],["Agreed fee (₹)","form-customer-fee"],["Start date","form-customer-start"],["End date","form-customer-end"],["Terms and conditions","form-customer-terms"],["Authorised signatory","form-customer-signatory"]
+]));
+$("save-worker-form")?.addEventListener("click",()=>saveOasisForm("Worker Record",[
+ ["Worker full name","form-worker-name"],["Job role","form-worker-role"],["Posting location","form-worker-location"],["Contact number","form-worker-phone"],["Joining date","form-worker-start"],["Shift / duty timing","form-worker-shift"],["Wage / salary (₹)","form-worker-pay"],["Employment status","form-worker-status"],["Additional work notes","form-worker-notes"]
+]));
+$("save-affidavit-form")?.addEventListener("click",()=>saveOasisForm("Affidavit Draft",[
+ ["Affidavit type","form-affidavit-type"],["Deponent / person's name","form-affidavit-person"],["Address","form-affidavit-address"],["Date","form-affidavit-date"],["Declaration text","form-affidavit-declaration"],["Witness name","form-affidavit-witness"],["Document status","form-affidavit-status"]
+]));
+$("forms-search")?.addEventListener("input",renderOasisForms);
+renderOasisForms();
