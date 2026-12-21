@@ -383,7 +383,12 @@ function assistantCommand(raw){
     {keys:["post studio","create a post","make a post","social post"],id:"studio",label:"Post Studio"},
     {keys:["day book","daybook","daily log"],id:"daybook",label:"Smart Day Book"},
     {keys:["client records","clients","client register"],id:"clients",label:"Client Records"},
+    {keys:["worker records","workers","staff register"],id:"workers",label:"Worker Records"},
+    {keys:["vendor records","vendors","vendor groups","vendor register"],id:"vendors",label:"Vendor & Group Records"},
+    {keys:["bills","invoices","bills and invoices"],id:"bills",label:"Bills & Invoices"},
+    {keys:["scan","scan and upload","upload"],id:"scan",label:"Scan & Upload"},
     {keys:["data center","data centre","office files","documents"],id:"data",label:"Office Data Center"},
+    {keys:["master control","administrators","team chat"],id:"master",label:"Master Control"},
     {keys:["search","find records","office search"],id:"assistant",label:"Oasis AI Search"}
   ];
   const route=routes.find(r=>r.keys.some(k=>q==="open "+k||q==="go to "+k||q==="show "+k||q===k));
@@ -410,7 +415,7 @@ function assistantCommand(raw){
     say(matches.length?"I found "+matches.length+" matching records. "+matches.join(". "):"I couldn't find "+term+" in the saved OASIS records.");return
   }
   if(q.includes("help")||q==="what can you do"){
-    say("I am OASIS, your personal office assistant. I can open Dashboard, Post Studio, Smart Day Book, Cash in Hand, Money In and Out, Client Records and Office Data Center. I can search across saved records, analyse office data, count workers and vendors, list unpaid vendor invoices, prepare client and money forms, add Day Book notes, and read office and payment summaries. Try: prepare new client Acme, read office summary, read payment summary, prepare cash received 500, or add note followed by your note.");return
+    say("I am OASIS, your personal office assistant. I can open Dashboard, Post Studio, Smart Day Book, Client Records, Worker Records, Vendor Records, Bills & Invoices, Scan & Upload, Office Data Center and Master Control. I can search saved records, analyse totals, count workers and vendors, list unpaid invoices, prepare client and money forms, add Day Book notes, and speak office summaries. I only perform the commands listed here; I am not yet a full general-purpose AI and I cannot operate your phone or external apps. Try: prepare new client Acme, read office summary, read payment summary, prepare cash received 500, or add note followed by your note.");return
   }
   if(q.startsWith("prepare new client")||q.startsWith("add new client")){
     const name=text.replace(/^(prepare new client|add new client)\s*/i,"").trim();
