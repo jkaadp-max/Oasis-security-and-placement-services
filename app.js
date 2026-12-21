@@ -403,7 +403,7 @@ function assistantCommand(raw){
     const names=[...new Set(read(VENDOR_GROUPS_KEY).map(x=>(x.vendor||"").trim()).filter(Boolean))];say("There are "+names.length+" unique vendors in "+read(VENDOR_GROUPS_KEY).length+" vendor group records.");return
   }
   if(q.startsWith("search all ")||q.startsWith("find in all ")||q.startsWith("find record ")||q.startsWith("search record ")){
-    const term=text.replace(/^(search all|find in all|find record|search record)\\s+/i,"").trim();
+    const term=text.replace(/^(search all|find in all|find record|search record)\s+/i,"").trim();
     if(!term){say("Tell me a name or word to search for.");return}
     const matches=assistantSearchAll(term);
     say(matches.length?"I found "+matches.length+" matching records. "+matches.join(". "):"I couldn't find "+term+" in the saved OASIS records.");return
