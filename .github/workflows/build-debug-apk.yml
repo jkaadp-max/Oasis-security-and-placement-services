@@ -74,40 +74,58 @@ jobs:
           cat > android/app/src/main/java/com/oasis/companyworkspace/MainActivity.java <<'JAVA'
           package com.oasis.companyworkspace;
 
-          import android.app.DownloadManager;
-          import android.content.Context;
+          import android.content.ContentValues;
           import android.net.Uri;
           import android.os.Bundle;
           import android.os.Environment;
-          import android.webkit.CookieManager;
-          import android.webkit.URLUtil;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import android.widget.Toast;
+          import java.io.OutputStream;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
+              public class OasisDownloads {
+                  @JavascriptInterface
+                  public boolean savePdfBase64(String base64, String requestedName) {
+                      try {
+                          String safeName = (requestedName == null ? "OASIS-Worker-Registration.pdf" : requestedName)
+                              .replaceAll("[^A-Za-z0-9._-]", "_");
+                          if (!safeName.toLowerCase().endsWith(".pdf")) safeName += ".pdf";
+                          byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                          if (bytes.length < 500) return false;
+                          ContentValues values = new ContentValues();
+                          values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                          values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+                          values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                          values.put(MediaStore.Downloads.IS_PENDING, 1);
+                          Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                          if (uri == null) return false;
+                          try (OutputStream stream = getContentResolver().openOutputStream(uri)) {
+                              if (stream == null) throw new IllegalStateException("Unable to open Downloads folder");
+                              stream.write(bytes);
+                              stream.flush();
+                          }
+                          ContentValues complete = new ContentValues();
+                          complete.put(MediaStore.Downloads.IS_PENDING, 0);
+                          getContentResolver().update(uri, complete, null, null);
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "PDF saved in Downloads", Toast.LENGTH_LONG).show());
+                          return true;
+                      } catch (Exception error) {
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "PDF download failed", Toast.LENGTH_LONG).show());
+                          return false;
+                      }
+                  }
+              }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   WebView webView = getBridge().getWebView();
-                  webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
-                      try {
-                          String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
-                          DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                          request.setMimeType(mimeType);
-                          request.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
-                          request.addRequestHeader("User-Agent", userAgent);
-                          request.setTitle(fileName);
-                          request.setDescription("Downloading OASIS document");
-                          request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                          request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
-                          DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                          manager.enqueue(request);
-                          Toast.makeText(this, "Downloading " + fileName, Toast.LENGTH_SHORT).show();
-                      } catch (Exception error) {
-                          Toast.makeText(this, "Download failed. Please try again.", Toast.LENGTH_LONG).show();
-                      }
-                  });
+                  webView.getSettings().setJavaScriptEnabled(true);
+                  webView.addJavascriptInterface(new OasisDownloads(), "OasisNativeDownloads");
               }
           }
           JAVA
