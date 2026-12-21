@@ -102,6 +102,15 @@ async function downloadWorkerRegistration(w){
  const filename="OASIS-Worker-Registration-"+(w.name||"Worker").replace(/[^a-z0-9-]/gi,"_")+".pdf";
  const blob=doc.output("blob");
  if(!blob||blob.size<500)throw new Error("The PDF file was empty.");
+ // Android WebView does not reliably download blob: URLs. Use the native bridge when present.
+ if(window.OasisNativeDownloads&&typeof window.OasisNativeDownloads.savePdfBase64==="function"){
+  const dataUri=doc.output("datauristring");
+  const comma=dataUri.indexOf(",");
+  if(comma<0)throw new Error("Could not encode the PDF for Android download.");
+  const saved=window.OasisNativeDownloads.savePdfBase64(dataUri.slice(comma+1),filename);
+  if(!saved)throw new Error("Android could not save the PDF. Check device storage and try again.");
+  return true;
+ }
  const url=URL.createObjectURL(blob);
  const link=document.createElement("a");link.href=url;link.download=filename;link.rel="noopener";link.style.display="none";
  document.body.appendChild(link);
