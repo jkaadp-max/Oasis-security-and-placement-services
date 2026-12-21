@@ -4,7 +4,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("today").textContent=new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",data:"Office Data Center",assistant:"Oasis AI Search",scan:"Scan & Upload"};
+const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",data:"Office Data Center",assistant:"Oasis AI Search",scan:"Scan & Upload",forms:"OASIS Forms"};
 function go(id){document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===id));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==id));$("page-title").textContent=titles[id]||"OASIS AI";if(id==="dashboard")metrics()}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
@@ -760,7 +760,9 @@ function saveOasisForm(type,fields){
  const clean=fields.map(([label,id])=>({label,value:($(id)?.value||"").trim()}));
  const required=clean.filter((f)=>f.required);
  const record={id:"form-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type,fields:clean.map(({label,value})=>({label,value})),created:Date.now()};
- if(!clean.some(f=>f.value)){alert("Please complete the required fields.");return}
+ const requiredByType={"Customer Agreement":["Customer / company","Service / scope"],"Worker Record":["Worker full name"],"Affidavit Draft":["Affidavit type","Deponent / person's name","Declaration text"]};
+ const missing=(requiredByType[type]||[]).filter(label=>!clean.find(f=>f.label===label)?.value);
+ if(missing.length){alert("Please complete: "+missing.join(", "));return}
  const rows=read(KEYS.forms);rows.push(record);
  if(!write(KEYS.forms,rows)){alert("Could not save this form. Check device storage.");return}
  fields.forEach(([,id])=>{const el=$(id);if(el&&el.tagName!=="SELECT")el.value="";});
