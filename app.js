@@ -4,14 +4,47 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("today").textContent=new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",data:"Office Data Center",assistant:"Oasis AI Search",scan:"Scan & Upload",forms:"OASIS Forms"};
+const titles={dashboard:"Dashboard",studio:"Post Studio",daybook:"Smart Day Book",mess:"OASIS Mess",clients:"Client Records",workers:"Worker Records",vendors:"Vendor & Group Records",bills:"Bills & Invoices",data:"Office Data Center",assistant:"Oasis AI Search",scan:"Scan & Upload",forms:"OASIS Forms"};
 function go(id){document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===id));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==id));$("page-title").textContent=titles[id]||"OASIS AI";if(id==="dashboard")metrics()}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 function metrics(){$("metric-entries").textContent=read(KEYS.entries).length;$("metric-clients").textContent=read(KEYS.clients).length;$("metric-files").textContent=read(KEYS.docs).length}
 function renderList(id,items,empty,make){const el=$(id);el.textContent="";if(!items.length){const p=document.createElement("p");p.className="empty-state";p.textContent=empty;el.append(p);return}items.forEach(item=>el.append(make(item)))}
 function card(title,meta,body){const el=document.createElement("article");el.className="entry-card";const h=document.createElement("b");h.textContent=title;const m=document.createElement("time");m.textContent=meta;const p=document.createElement("p");p.textContent=body||"";el.append(h,m,p);return el}
-function renderEntries(){const q=$("entry-search").value.toLowerCase();const a=read(KEYS.entries).filter(x=>(x.text+" "+x.type+" "+x.date).toLowerCase().includes(q)).sort((x,y)=>y.date.localeCompare(x.date)||y.created-x.created);renderList("entries-list",a,"No matching Day Book entries.",x=>{const el=card(x.type+" · "+x.date,x.date,x.text+(x.attachment?" · Attachment: "+x.attachment:""));const actions=document.createElement("div");actions.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit entry";edit.addEventListener("click",()=>{const date=prompt("Entry date (YYYY-MM-DD):",x.date);if(date===null)return;const type=prompt("Entry type:",x.type);if(type===null)return;const text=prompt("Entry notes:",x.text);if(text===null)return;if(!date.trim()||!text.trim()){alert("Date and notes are required.");return}const rows=read(KEYS.entries),i=rows.findIndex(v=>v.id===x.id||v.created===x.created);if(i<0)return;rows[i]={...rows[i],date:date.trim(),type:type.trim()||"Daily activity",text:text.trim(),updated:Date.now()};if(!write(KEYS.entries,rows)){alert("Could not update entry.");return}renderEntries()});const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete";del.addEventListener("click",()=>{if(!confirm("Delete this Day Book entry from this browser?"))return;write(KEYS.entries,read(KEYS.entries).filter(v=>v.created!==x.created));renderEntries();metrics()});actions.append(edit,del);el.append(actions);return el})}
+
+// OASIS Mess: independent income and expense register.
+const MESS_KEY="oasis_mess_ledger_v1";
+const messMoney=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(Number(n)||0);
+function renderMess(){
+ const rows=read(MESS_KEY).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+ const income=rows.filter(x=>x.type==="income").reduce((s,x)=>s+(Number(x.amount)||0),0);
+ const expense=rows.filter(x=>x.type==="expense").reduce((s,x)=>s+(Number(x.amount)||0),0);
+ $("mess-income-total").textContent=messMoney(income);
+ $("mess-expense-total").textContent=messMoney(expense);
+ $("mess-balance-total").textContent=messMoney(income-expense);
+ const q=($("mess-search").value||"").toLowerCase();
+ const shown=rows.filter(x=>[x.date,x.type,x.category,x.method,x.party,x.note].join(" ").toLowerCase().includes(q));
+ $("mess-count").textContent=rows.length+" saved entries · "+shown.length+" shown";
+ renderList("mess-list",shown,"No mess entries found.",x=>{
+  const sign=x.type==="income"?"+":"−";
+  const el=card(sign+" "+messMoney(x.amount)+" · "+x.category,x.date,(x.type==="income"?"Income":"Expense")+" · "+x.method+(x.party?" · "+x.party:"")+(x.note?" · "+x.note:""));
+  const del=document.createElement("button");del.type="button";del.className="transaction-delete";del.textContent="Delete entry";
+  del.addEventListener("click",()=>{if(!confirm("Delete this OASIS Mess entry?"))return;write(MESS_KEY,read(MESS_KEY).filter(v=>v.id!==x.id));renderMess()});
+  el.append(del);return el;
+ });
+}
+$("mess-date").value=new Date().toISOString().slice(0,10);
+$("mess-save")?.addEventListener("click",()=>{
+ const date=$("mess-date").value,type=$("mess-type").value,category=$("mess-category").value,amount=Number($("mess-amount").value);
+ if(!date||!Number.isFinite(amount)||amount<=0){$("mess-status").textContent="Enter a valid date and an amount greater than zero.";return}
+ const rows=read(MESS_KEY);rows.push({id:"mess-"+Date.now(),date,type,category,amount,method:$("mess-method").value,party:$("mess-party").value.trim(),note:$("mess-note").value.trim(),created:Date.now()});
+ if(!write(MESS_KEY,rows)){$("mess-status").textContent="Could not save. Device storage may be full.";return}
+ $("mess-amount").value="";$("mess-party").value="";$("mess-note").value="";
+ $("mess-status").textContent="Mess entry saved.";renderMess();
+});
+$("mess-search")?.addEventListener("input",renderMess);
+renderMess();
+\nfunction renderEntries(){const q=$("entry-search").value.toLowerCase();const a=read(KEYS.entries).filter(x=>(x.text+" "+x.type+" "+x.date).toLowerCase().includes(q)).sort((x,y)=>y.date.localeCompare(x.date)||y.created-x.created);renderList("entries-list",a,"No matching Day Book entries.",x=>{const el=card(x.type+" · "+x.date,x.date,x.text+(x.attachment?" · Attachment: "+x.attachment:""));const actions=document.createElement("div");actions.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit entry";edit.addEventListener("click",()=>{const date=prompt("Entry date (YYYY-MM-DD):",x.date);if(date===null)return;const type=prompt("Entry type:",x.type);if(type===null)return;const text=prompt("Entry notes:",x.text);if(text===null)return;if(!date.trim()||!text.trim()){alert("Date and notes are required.");return}const rows=read(KEYS.entries),i=rows.findIndex(v=>v.id===x.id||v.created===x.created);if(i<0)return;rows[i]={...rows[i],date:date.trim(),type:type.trim()||"Daily activity",text:text.trim(),updated:Date.now()};if(!write(KEYS.entries,rows)){alert("Could not update entry.");return}renderEntries()});const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete";del.addEventListener("click",()=>{if(!confirm("Delete this Day Book entry from this browser?"))return;write(KEYS.entries,read(KEYS.entries).filter(v=>v.created!==x.created));renderEntries();metrics()});actions.append(edit,del);el.append(actions);return el})}
 const clientMoney=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(Number(n)||0);
 let editingClientId=null;
 function renderClients(){
