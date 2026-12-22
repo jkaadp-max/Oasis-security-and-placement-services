@@ -19,9 +19,12 @@ function renderMess(){
  const rows=read(MESS_KEY).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
  const income=rows.filter(x=>x.type==="income").reduce((s,x)=>s+(Number(x.amount)||0),0);
  const expense=rows.filter(x=>x.type==="expense").reduce((s,x)=>s+(Number(x.amount)||0),0);
+ const cashIncome=rows.filter(x=>x.type==="income"&&x.method==="Cash").reduce((s,x)=>s+(Number(x.amount)||0),0);
+ const cashExpense=rows.filter(x=>x.type==="expense"&&x.method==="Cash").reduce((s,x)=>s+(Number(x.amount)||0),0);
  $("mess-income-total").textContent=messMoney(income);
  $("mess-expense-total").textContent=messMoney(expense);
  $("mess-balance-total").textContent=messMoney(income-expense);
+ $("mess-cash-total").textContent=messMoney(cashIncome-cashExpense);
  const q=($("mess-search").value||"").toLowerCase();
  const shown=rows.filter(x=>[x.date,x.type,x.category,x.method,x.party,x.note].join(" ").toLowerCase().includes(q));
  $("mess-count").textContent=rows.length+" saved entries · "+shown.length+" shown";
@@ -44,7 +47,8 @@ $("mess-save")?.addEventListener("click",()=>{
 });
 $("mess-search")?.addEventListener("input",renderMess);
 renderMess();
-\nfunction renderEntries(){const q=$("entry-search").value.toLowerCase();const a=read(KEYS.entries).filter(x=>(x.text+" "+x.type+" "+x.date).toLowerCase().includes(q)).sort((x,y)=>y.date.localeCompare(x.date)||y.created-x.created);renderList("entries-list",a,"No matching Day Book entries.",x=>{const el=card(x.type+" · "+x.date,x.date,x.text+(x.attachment?" · Attachment: "+x.attachment:""));const actions=document.createElement("div");actions.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit entry";edit.addEventListener("click",()=>{const date=prompt("Entry date (YYYY-MM-DD):",x.date);if(date===null)return;const type=prompt("Entry type:",x.type);if(type===null)return;const text=prompt("Entry notes:",x.text);if(text===null)return;if(!date.trim()||!text.trim()){alert("Date and notes are required.");return}const rows=read(KEYS.entries),i=rows.findIndex(v=>v.id===x.id||v.created===x.created);if(i<0)return;rows[i]={...rows[i],date:date.trim(),type:type.trim()||"Daily activity",text:text.trim(),updated:Date.now()};if(!write(KEYS.entries,rows)){alert("Could not update entry.");return}renderEntries()});const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete";del.addEventListener("click",()=>{if(!confirm("Delete this Day Book entry from this browser?"))return;write(KEYS.entries,read(KEYS.entries).filter(v=>v.created!==x.created));renderEntries();metrics()});actions.append(edit,del);el.append(actions);return el})}
+
+function renderEntries(){const q=$("entry-search").value.toLowerCase();const a=read(KEYS.entries).filter(x=>(x.text+" "+x.type+" "+x.date).toLowerCase().includes(q)).sort((x,y)=>y.date.localeCompare(x.date)||y.created-x.created);renderList("entries-list",a,"No matching Day Book entries.",x=>{const el=card(x.type+" · "+x.date,x.date,x.text+(x.attachment?" · Attachment: "+x.attachment:""));const actions=document.createElement("div");actions.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.type="button";edit.textContent="Edit entry";edit.addEventListener("click",()=>{const date=prompt("Entry date (YYYY-MM-DD):",x.date);if(date===null)return;const type=prompt("Entry type:",x.type);if(type===null)return;const text=prompt("Entry notes:",x.text);if(text===null)return;if(!date.trim()||!text.trim()){alert("Date and notes are required.");return}const rows=read(KEYS.entries),i=rows.findIndex(v=>v.id===x.id||v.created===x.created);if(i<0)return;rows[i]={...rows[i],date:date.trim(),type:type.trim()||"Daily activity",text:text.trim(),updated:Date.now()};if(!write(KEYS.entries,rows)){alert("Could not update entry.");return}renderEntries()});const del=document.createElement("button");del.className="transaction-delete";del.type="button";del.textContent="Delete";del.addEventListener("click",()=>{if(!confirm("Delete this Day Book entry from this browser?"))return;write(KEYS.entries,read(KEYS.entries).filter(v=>v.created!==x.created));renderEntries();metrics()});actions.append(edit,del);el.append(actions);return el})}
 const clientMoney=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(Number(n)||0);
 let editingClientId=null;
 function renderClients(){
