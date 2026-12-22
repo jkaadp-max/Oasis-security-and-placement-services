@@ -48,3 +48,4 @@
 .forms-register{padding:22px;margin-top:18px}
 .forms-register h3{font:700 16px Arial;margin:6px 0 14px}
 @media(max-width:850px){.forms-grid{grid-template-columns:1fr}}
+\n/* OASIS Mess separate accounts */\n.mess-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.mess-summary article{padding:17px;border:1px solid #e5ebf2;border-radius:11px;background:#fff}.mess-summary small{display:block;color:#8190a3;font-size:9px;letter-spacing:1px;font-weight:700}.mess-summary b{display:block;font:800 19px Arial;margin-top:9px;overflow-wrap:anywhere}.mess-grid{align-items:start}#mess .warning{margin-bottom:14px}@media(max-width:600px){.mess-summary{grid-template-columns:1fr}.mess-summary b{font-size:17px}}\n
